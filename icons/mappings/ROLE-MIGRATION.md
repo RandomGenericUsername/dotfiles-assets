@@ -8,6 +8,14 @@
 > surface class of a row is now `surface` + `serves` on its group instead of a
 > duplicate row. The role names and the surface classes below are unchanged; the
 > row-level tables keep the BEFORE picture they were approved against.
+>
+> **REQ-150 note (styles, not groups).** The `bluetooth` category now carries the
+> panel's badge drawing as a second STYLE (`styles: [rune, badge]`) instead of
+> living only in `settings-panel`; `surface_styles` says the bar renders `rune`
+> and the panel renders `badge`. `bluetooth-on-badge` / `bluetooth-off-badge` are
+> the `settings-panel`/`bluetooth` + `bluetooth-off` rows re-approached through
+> that category, so their role and surface rows below are the SAME decisions, not
+> new ones (`primary` on, `on_surface` off, `dark-glass`).
 
 **Status: APPROVED and APPLIED in Phase B (2026-10-30).** The user approved all ten
 judgment calls and every table row exactly as proposed; `icons.yaml` and
@@ -426,6 +434,8 @@ fails if a group or variant in `icons.yaml` is missing from this document.
 | `settings` | `default` | `COLOR_FOREGROUND` | `foreground` | `on_backdrop` | `wallpaper` |
 | `bluetooth` | `bluetooth-on` | `COLOR_FOREGROUND` | `color15` | `on_backdrop` | `wallpaper` |
 | `bluetooth` | `bluetooth-off` | `COLOR_FOREGROUND` | `color15` | `on_backdrop` | `wallpaper` |
+| `bluetooth` | `bluetooth-on-badge` | `COLOR_FOREGROUND` | `color13` | `primary` | `dark-glass` |
+| `bluetooth` | `bluetooth-off-badge` | `COLOR_FOREGROUND` | `foreground` | `on_surface` | `dark-glass` |
 | `settings-panel` | `wifi` | `COLOR_FOREGROUND` | `color13` | `primary` | `dark-glass` |
 | `settings-panel` | `wifi-off` | `COLOR_FOREGROUND` | `foreground` | `on_surface` | `dark-glass` |
 | `settings-panel` | `bluetooth` | `COLOR_FOREGROUND` | `color13` | `primary` | `dark-glass` |

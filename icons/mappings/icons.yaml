@@ -510,25 +510,69 @@ settings:
     states:
       default: default
 
-# Bluetooth bar indicator. Two states only — `on` and `off` — because that is
-# what the glyph art distinguishes: the bare rune, and the rune with a slash.
-# "Off" therefore reads as SHAPE, not as dimness, which survives any wallpaper
-# and any colour-vision profile.
+# Bluetooth. TWO states only — `on` and `off` — because that is what the art
+# distinguishes: the bare rune, and the rune with a slash. "Off" therefore reads
+# as SHAPE, not as dimness, which survives any wallpaper and any colour-vision
+# profile.
 #
-# The glyph floats over the wallpaper, so the surface and the ink are declared
-# once at group level (`wallpaper` -> `on_backdrop`). No variant pins the ink:
-# a variant pin is a tint, and this indicator has none.
+# ONE category, two art sets, and the style axis carries the choice:
+#
+#   rune   the bare bar glyph that floats over the wallpaper;
+#   badge  the circle-badged panel glyph (the panel's real drawing).
+#
+# `surface_styles` is the last link — it says which style a SURFACE renders, so
+# the bar and the panel choose independently instead of living in two groups.
+# The defaults below are today's behaviour (bar/wallpaper = rune, panel/
+# dark-glass = badge), so nothing changes on screen until an entry is flipped.
 bluetooth:
   surface: wallpaper
+  serves:
+    - wallpaper
+    - dark-glass
+  styles:
+    - rune
+    - badge
+  surface_styles:
+    wallpaper: rune
+    dark-glass: badge
+  # The group pin is the bar ink, checked against the group's default `surface`
+  # (`wallpaper` -> `on_backdrop`). The badge rows carry the panel's own ink as a
+  # genuine per-style pin (see below): a pin is a tint, and the panel ink is not
+  # the bar ink.
   color_mappings:
     COLOR_FOREGROUND: on_backdrop
   variants:
     - name: bluetooth-on
+      state: bluetooth-on
+      style: rune
       template: status-bar/bluetooth/on/default/icon.svg
       output: bluetooth-on.svg
     - name: bluetooth-off
+      state: bluetooth-off
+      style: rune
       template: status-bar/bluetooth/off/default/icon.svg
       output: bluetooth-off.svg
+    # The panel drawing names the REAL settings-panel badge template, not a
+    # copy, so the two surfaces cannot drift apart. The pins are the panel's
+    # real pins, unchanged: on = the accent tint, off = the panel ink. Both are
+    # panel-surface values, hence explicit here — the group pin answers for the
+    # bar, and a pin that restated the inherited on_backdrop would fail the gate.
+    - name: bluetooth-on-badge
+      state: bluetooth-on
+      style: badge
+      surface: dark-glass
+      template: settings-panel/bluetooth/default/icon.svg
+      output: bluetooth-on-badge.svg
+      color_mappings:
+        COLOR_FOREGROUND: primary
+    - name: bluetooth-off-badge
+      state: bluetooth-off
+      style: badge
+      surface: dark-glass
+      template: settings-panel/bluetooth/default/icon.svg
+      output: bluetooth-off-badge.svg
+      color_mappings:
+        COLOR_FOREGROUND: on_surface
 
   bar_mappings:
     widget: bluetooth

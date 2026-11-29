@@ -67,6 +67,17 @@ a token. A rendered SVG is never committed here (spine AD-11).
 - `styles` (optional) declares a style axis (`[default, bold, rounded]`). A row is
   one `state x style` cell; `bar_mappings.states` stays the fixed state → variant
   table, resolving to the default-style row.
+- `surface_styles` (optional) is the surface → style resolution: which of the
+  group's styles a **surface** renders, e.g. `{wallpaper: rune, dark-glass: badge}`.
+  It is what lets ONE category carry several drawings — the bar's rune and the
+  panel's badge — instead of one group per drawing. Rules: legal only on a group
+  that declares `styles`; every key is a surface the group serves; every value is a
+  declared style; the style a surface selects is the style whose rows sit on that
+  surface; and the group's default `surface` resolves to the default style
+  (`styles[0]`), so a bare render is unambiguous. A surface the map does not
+  mention resolves to `styles[0]`. The consumer resolves
+  `style = surface_styles[surface] or styles[0]` and then looks up `(state, style)`;
+  `bar_mappings.states` is untouched by it.
 - a variant row carries `name`, `state`, `style`, `template`, `output` and its own
   token map. Several rows may name the SAME template: one canonical drawing rendered
   with different `OPACITY_*` params, or a row re-exported from another group (as
@@ -76,6 +87,23 @@ a token. A rendered SVG is never committed here (spine AD-11).
 - `output` is an explicit bare file-name stem. For a group serving more than one
   surface the runtime derives `<stem>@<surface>.svg`; that artifact-naming rule is a
   runtime concern, not a row here.
+
+## One category, two drawings (`bluetooth`, REQ-150)
+
+Bluetooth ships both of its drawings under **one** group instead of one group per
+drawing:
+
+| Style | Surface | Rows | Art |
+| --- | --- | --- | --- |
+| `rune` | `wallpaper` (bar) | `bluetooth-on`, `bluetooth-off` | `status-bar/bluetooth/{on,off}/default/icon.svg` |
+| `badge` | `dark-glass` (panel) | `bluetooth-on-badge`, `bluetooth-off-badge` | `settings-panel/bluetooth/default/icon.svg` (the panel's real template, shared — not a copy) |
+
+`surface_styles: {wallpaper: rune, dark-glass: badge}` is today's behaviour, so the
+split changed no rendered bytes; flipping an entry is what moves the bar to the
+badge or the panel to the rune. The badge rows carry the panel's own ink as
+explicit pins (`primary` on, `on_surface` off) because the group pin is the bar's
+`on_backdrop`; `settings-panel` keeps its `bluetooth`/`bluetooth-off` rows and ink
+untouched.
 
 ## Canonical art (REQ-149 slice 3)
 
@@ -126,12 +154,16 @@ role declared in `vocabulary.json` (legacy `colorN` carriers and aliases are rej
 the shrink-only `phase_a_legacy_baseline` is empty since REQ-008 Phase B), when a
 declared surface is invalid or a `serves` list omits the default surface, when a row's
 surface ink breaks the surface-ink contract, when `styles`/`state`/`bar_mappings.states`
-disagree, when a variant pin restates its inherited value, when an SVG is not
+disagree, when `surface_styles` names a surface the group does not serve, a style the
+group did not declare, sits on a group with no `styles` at all, picks a style whose
+rows render on another surface, or leaves the group's default surface resolving to a
+non-default style, when a variant pin restates its inherited value, when an SVG is not
 well-formed XML, when an `output` is not a bare file name, or when a second group-map
 file appears beside `icons.yaml`. It also fails when a group or variant in
 `icons.yaml` is missing from `ROLE-MIGRATION.md`. It reports (without failing) an
-unused declared token, an unreferenced template, and a `(state, style)` cell the
-corpus does not draw.
+unused declared token, an unreferenced template, a `(state, style)` cell the
+corpus does not draw, and a served surface `surface_styles` does not mention (it
+resolves to the default style).
 
 The contract itself is `schema.json`; the corpus checks it describes are the ones
 above, so a change to the shape and a change to the checker land together, and the

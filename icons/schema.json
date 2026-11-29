@@ -2,7 +2,7 @@
   "$comment": "The icons contract. This file is data, not a JSON Schema meta-schema: it states the shape the consumer relies on and the token/value rules, so a mapping entry and a template can be checked against a written contract instead of against a renderer's behaviour. `schema_major` is the consumer-compatibility version (spine AD-12) and moves independently of the repo tag; raising it requires a MAJOR tag, and the validator that implements a version is bumped in the same commit as this file.",
   "schema_major": 2,
   "contract": "icons",
-  "status": "populated (schema_major 2, v1.0.0)",
+  "status": "populated (schema_major 2, v1.1.0)",
   "paths": {
     "templates_root": "icons/templates",
     "mappings_root": "icons/mappings",
@@ -51,6 +51,7 @@
       "surface": "string — REQUIRED; the group's default surface class: `wallpaper`, `dark-glass` or `solid`. It is the surface a bare render uses and the one whose ink the group's own `COLOR_FOREGROUND` pin must satisfy",
       "serves": "array — OPTIONAL list of the surfaces this group serves, each one of the three classes, unique, and containing `surface`. Defaults to `[surface]`. A group that renders on more than one surface lists every surface here instead of shipping `system-*` duplicate rows; the non-default surfaces take their ink from the surface-ink contract at render time. The surface dimension is a render input: `make validate-icons` checks every surface a row actually renders on",
       "styles": "array — OPTIONAL declared style dimension (e.g. `[default, bold, rounded]`). When present it must be unique, non-empty, and every variant MUST declare a `style` from it; when absent the group has the single implicit style `default`. A style redraws the whole state set; it never becomes part of the state vocabulary (`bar_mappings.states` stays the state -> variant table)",
+      "surface_styles": "object — OPTIONAL per-group surface -> style resolution (e.g. `{wallpaper: rune, dark-glass: badge}`): the style a bare render of this group uses ON that surface. It is the only place the corpus says which of a group's styles a surface takes, so one category can carry several drawings (the bar's rune and the panel's badge) instead of several groups. Rules: the group MUST declare `styles` (a group without a style axis cannot vary by surface); every key MUST be a surface the group serves (a key of `serves`, which always contains `surface`); every value MUST be one of the declared `styles`; a style a surface selects MUST be the style that surface's rows actually render on (its `variants` of that style sit on that surface); and the group's own default `surface` MUST resolve to the default style (`styles[0]`), so a render with no surface argument is unambiguous. Resolution (the consumer's job, stated here so it is not an accident): `style = surface_styles[surface]` when the map carries that surface, else `styles[0]`; the row is then `(state, style)`. `surface_styles` never changes `bar_mappings.states`: the state table still resolves a state to its default-style row",
       "color_mappings": "object — OPTIONAL token map for the group: COLOR_NAME -> declared role (or `#rrggbb`), and OPACITY_NAME -> numeric literal. Group-scoped values are the defaults every variant inherits; the map is the same map the renderer merges, so both families live side by side and their names disambiguate them",
       "variants": "array — REQUIRED, at least one; see variant_entry",
       "consumer_metadata": "`bar_mappings`, `output_dir` and `unsafe` are passed through by the consumer (AGS state -> variant tables, per-group output directory, unsafe-render flag). `bar_mappings.states` is the fixed state -> variant resolution table: `make validate-icons` requires every value to name a variant in the same group, but never treats it as an editing surface. This repository ships the rest as data and does not interpret it"
@@ -81,6 +82,9 @@
           "default",
           "bold"
         ],
+        "surface_styles": {
+          "dark-glass": "default"
+        },
         "color_mappings": {
           "COLOR_FOREGROUND": "on_surface",
           "COLOR_ACCENT": "primary",
@@ -151,6 +155,7 @@
       "every group declares a valid `surface`, every `serves` entry is a valid surface and `serves` contains `surface`, and every variant `surface` is one the group serves",
       "the surface-ink rule holds for every row: wallpaper -> `on_backdrop`, dark-glass/solid -> the on-surface family when the row does not pin the ink (a pin is a tint)",
       "`styles` is declared per group, unique, and every variant of a styled group declares a `style` from it; `(state, style)` is unique within the group",
+      "`surface_styles` is optional and only legal on a group that declares `styles`; every key is a surface the group serves and every value a declared style; the rows of a surface-selected style render on that surface; the group's default `surface` resolves to `styles[0]`",
       "every `bar_mappings.states` value names a variant in the same group, and a variant's declared `state` resolves through the table on the default style",
       "a variant pin that resolves to the same value it already inherits is dead data and fails (pins are tints, not restatements)",
       "`mappings/ROLE-MIGRATION.md` names every group and variant in `icons.yaml` (the reviewed proposal cannot silently miss new art)",
@@ -161,7 +166,8 @@
     "reported_not_failed": [
       "a token declared for a group but unused by its templates (forward compatibility)",
       "a template no variant references",
-      "a `(state, style)` grid cell a styled group does not draw (a consumer blanks loudly rather than inventing art)"
+      "a `(state, style)` grid cell a styled group does not draw (a consumer blanks loudly rather than inventing art)",
+      "a served surface a group's `surface_styles` does not mention (it resolves to the default style)"
     ],
     "make validate-content": "The content class: `content/wallpapers/wallpapers.tar.gz` holds a top-level `default.png`, every `*.theme` is non-empty, and no archive member escapes the archive root.",
     "new_work": "schema_major 2 lands with the canonical-art collapse (REQ-149 slice 3): 123 -> 106 templates, 142 -> 130 rows. The 12 `system-*` rows retire because the surface dimension replaces them; the 3 panel ladders, the network ladders in the `default`/`rounded` styles and `volume/{medium,max}` collapse to one canonical template each plus `OPACITY_*` params; three byte-identical duplicates are single-sourced. Every collapsed/deleted/re-pointed variant was rendered before and after with the pinned renderer and holds its geometry and effective paint; the harness is `tickets/req-149-icon-schema-v2/verify-collapse.py`."

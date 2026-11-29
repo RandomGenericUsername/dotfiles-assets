@@ -63,7 +63,7 @@ def test_schema_major_2_retires_system_rows_and_collapses_ladders() -> None:
         for variant in group["variants"]
     }
     assert not [name for name in names if name.startswith("system-")]
-    assert sum(len(group["variants"]) for group in MANIFEST.values()) == 130
+    assert sum(len(group["variants"]) for group in MANIFEST.values()) == 132
     assert len(list(TEMPLATES.rglob("*.svg"))) == 106
 
     ladder = [
@@ -118,3 +118,59 @@ def test_schema_major_2_retires_system_rows_and_collapses_ladders() -> None:
         network["ethernet-connected-bold"]["template"]
     )
     assert _group("network")["styles"] == ["default", "bold", "rounded"]
+
+
+def test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface() -> None:
+    group = _group("bluetooth")
+    # ONE category, two art sets: the style axis carries the drawing, and
+    # `surface_styles` says which surface renders which style (REQ-150).
+    assert group["styles"] == ["rune", "badge"]
+    assert group["surface_styles"] == {"wallpaper": "rune", "dark-glass": "badge"}
+    assert group["serves"] == ["wallpaper", "dark-glass"]
+    assert group["surface"] == "wallpaper"
+    # The group's default surface resolves to the default style, so a bare render
+    # is unambiguous.
+    assert group["surface_styles"][group["surface"]] == group["styles"][0]
+    # The bar's state table is resolution data and does not move.
+    assert group["bar_mappings"]["states"] == {
+        "bluetooth-on": "bluetooth-on",
+        "bluetooth-off": "bluetooth-off",
+    }
+
+    variants = _variants("bluetooth")
+    assert set(variants) == {
+        "bluetooth-on",
+        "bluetooth-off",
+        "bluetooth-on-badge",
+        "bluetooth-off-badge",
+    }
+    assert {(v["state"], v["style"]) for v in variants.values()} == {
+        ("bluetooth-on", "rune"),
+        ("bluetooth-off", "rune"),
+        ("bluetooth-on", "badge"),
+        ("bluetooth-off", "badge"),
+    }
+
+    # The rune set is the bar art, on the group's default (wallpaper) surface.
+    for name in ("bluetooth-on", "bluetooth-off"):
+        assert variants[name]["style"] == "rune"
+        assert "template" in variants[name]
+        assert "surface" not in variants[name]
+        assert "color_mappings" not in variants[name]
+
+    # The badge set is the PANEL art: the real settings-panel template (not a
+    # copy), dark-glass surface, and the panel's own pins -- on = accent tint,
+    # off = the panel ink. `settings-panel` keeps its own rows and ink.
+    panel = _variants("settings-panel")
+    for name, panel_name in (
+        ("bluetooth-on-badge", "bluetooth"),
+        ("bluetooth-off-badge", "bluetooth-off"),
+    ):
+        assert variants[name]["style"] == "badge"
+        assert variants[name]["surface"] == "dark-glass"
+        assert variants[name]["template"] == panel[panel_name]["template"]
+    assert variants["bluetooth-on-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
+    assert variants["bluetooth-off-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "on_surface"
+    assert panel["bluetooth"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
+    assert "color_mappings" not in panel["bluetooth-off"]
+    assert TEMPLATES.joinpath(panel["bluetooth"]["template"]).is_file()

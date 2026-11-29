@@ -33,7 +33,12 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      placeholder); a `template` may not escape the templates root. A group
      declares its default `surface`, the surfaces it `serves`, and the `styles`
      axis; a styled group's rows each declare a `style`, `(state, style)` is
-     unique, and `bar_mappings.states` values name live variants.
+     unique, and `bar_mappings.states` values name live variants. `surface_styles`
+     -- the surface -> style map that lets ONE category carry several drawings
+     (the bar's rune and the panel's badge) -- is legal only on a styled group:
+     its keys are surfaces the group serves, its values declared styles, the rows
+     of a surface-selected style sit on that surface, and the group's default
+     `surface` resolves to `styles[0]`.
 
   5. THE SURFACE-INK CONTRACT. For every surface a row renders on: wallpaper ink
      must be `on_backdrop`; dark-glass/solid ink must be in the on-surface family
@@ -722,6 +727,49 @@ def check_mappings(
                     styles.append(style)
         default_style = styles[0] if styles else "default"
 
+        # `surface_styles`: which declared style a surface renders. This is the
+        # field that lets one category hold several drawings (the bar's rune and
+        # the panel's badge) instead of one group per drawing. Shape checks here;
+        # the agreement with the rows is checked once the rows are known.
+        surface_styles_raw = entry.get("surface_styles")
+        surface_styles: dict[str, str] = {}
+        if surface_styles_raw is not None:
+            if not styles:
+                errors.append(
+                    f"{rel}:{group_name}: `surface_styles` is declared but the group "
+                    f"has no `styles` axis -- a group with the single implicit style "
+                    f"`default` cannot vary by surface"
+                )
+            if not isinstance(surface_styles_raw, dict):
+                errors.append(
+                    f"{rel}:{group_name}: `surface_styles` must be a mapping of "
+                    f"surface -> declared style"
+                )
+            elif not surface_styles_raw:
+                errors.append(
+                    f"{rel}:{group_name}: `surface_styles` is empty -- omit the field "
+                    f"when the group does not vary by surface"
+                )
+            else:
+                for raw_surface, raw_style in surface_styles_raw.items():
+                    key = str(raw_surface)
+                    if key not in serves:
+                        errors.append(
+                            f"{rel}:{group_name}: `surface_styles[{key!r}]` is not a "
+                            f"surface the group serves {serves!r} -- the surface "
+                            f"dimension is declared on the group (`serves`), so add it "
+                            f"there instead of naming a surface that never renders"
+                        )
+                        continue
+                    if not isinstance(raw_style, str) or raw_style not in styles:
+                        errors.append(
+                            f"{rel}:{group_name}: `surface_styles[{key!r}]` is "
+                            f"{raw_style!r}; it must be one of the declared styles "
+                            f"{styles!r}"
+                        )
+                        continue
+                    surface_styles[key] = raw_style
+
         group_tokens = _check_token_map(
             f"{group_name}",
             f"{rel}:{group_name}",
@@ -777,6 +825,7 @@ def check_mappings(
         cells: set[tuple[str, str]] = set()
         states_seen: set[str] = set()
         variant_states: dict[str, str] = {}
+        style_surfaces: dict[str, set[str]] = {}
         group_used: set[str] = set()
         for index, variant in enumerate(variants):
             where = f"{rel}:{group_name}[{index}]"
@@ -846,6 +895,8 @@ def check_mappings(
                         f"on the group instead of a name-convention row"
                     )
             surface = variant_surface or group_surface
+            if surface is not None:
+                style_surfaces.setdefault(style, set()).add(surface)
 
             variant_tokens = _check_token_map(
                 f"{group_name}/{name}",
@@ -963,6 +1014,39 @@ def check_mappings(
                 f"{group_name}: declared but unused by its templates: "
                 + ", ".join(unused_tokens)
             )
+
+        # `surface_styles` says which style a surface renders. That is only a
+        # contract if the rows agree with it: the style a surface selects must be
+        # the style whose rows sit on that surface. Otherwise the map claims a
+        # panel drawing the panel never renders.
+        if surface_styles:
+            if group_surface is not None and group_surface not in surface_styles:
+                notes.append(
+                    f"{group_name}: `surface_styles` has no {group_surface!r} entry; "
+                    f"the group's default surface resolves to the default style "
+                    f"{default_style!r}"
+                )
+            elif (
+                group_surface is not None
+                and surface_styles[group_surface] != default_style
+            ):
+                errors.append(
+                    f"{rel}:{group_name}: `surface_styles[{group_surface!r}]` is "
+                    f"{surface_styles[group_surface]!r} but the group's default style "
+                    f"is {default_style!r} -- a render with no surface argument falls "
+                    f"back to `surface` + `styles[0]`, so that pair must agree"
+                )
+            for surface_key, style_name in sorted(surface_styles.items()):
+                elsewhere = sorted(
+                    s for s in style_surfaces.get(style_name, set()) if s != surface_key
+                )
+                if elsewhere:
+                    errors.append(
+                        f"{rel}:{group_name}: `surface_styles` selects style "
+                        f"{style_name!r} on {surface_key!r}, but rows of that style "
+                        f"render on {elsewhere!r} -- the surface that selects a style "
+                        f"is the surface its rows sit on"
+                    )
 
         # The state -> variant table is fixed resolution data, not an editing
         # surface: every value must name a live variant, and a variant's declared
@@ -1164,8 +1248,8 @@ def main() -> int:
         "validate-icons: PASS -- one group map (" + MANIFEST + "), every template "
         f"resolves under {TEMPLATES}/, every COLOR_*/OPACITY_* token is declared and "
         f"typed, every surface a row renders on satisfies the ink contract, styles/"
-        f"state are consistent, the proposal names every group and variant, every SVG "
-        f"parses"
+        f"state are consistent, `surface_styles` agrees with the rows, the proposal "
+        f"names every group and variant, every SVG parses"
     )
     return 0
 
