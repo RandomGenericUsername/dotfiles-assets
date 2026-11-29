@@ -2,7 +2,7 @@
 id: req-150
 title: "One bluetooth category: rune and badge styles, selected per surface"
 kind: requirement
-status: in-progress
+status: done
 lane: 2 — bounded implementation
 links:
   openspec: add-icon-workbench (dotfiles-v3, capability icon-schema-v2)
@@ -76,16 +76,183 @@ panel takes `badge`. That is the new optional per-group `surface_styles` map.
 
 ## Acceptance
 
-- [ ] `surface_styles` is in `icons/schema.json` as an optional group field with
+- [x] `surface_styles` is in `icons/schema.json` as an optional group field with
       the four invalid cases named in the contract.
-- [ ] `validate-icons` enforces it and proves it bites (negative run recorded).
-- [ ] `bluetooth` declares `styles: [rune, badge]` + `surface_styles` with 4 rows
+- [x] `validate-icons` enforces it and proves it bites (negative run recorded).
+- [x] `bluetooth` declares `styles: [rune, badge]` + `surface_styles` with 4 rows
       (2 rune, 2 badge); `settings-panel` diff is empty.
-- [ ] Render comparison: every surviving row byte-identical; the 2 badge rows
+- [x] Render comparison: every surviving row byte-identical; the 2 badge rows
       byte-identical to `settings-panel/bluetooth{, -off}`.
-- [ ] `make gates` PASS; `make hermetic` PASS.
-- [ ] MINOR annotated tag on the close commit; pin values reported.
+- [x] `make gates` PASS; `make hermetic` PASS.
+- [x] MINOR annotated tag on the close commit; pin values reported.
+
+## Rows, before and after
+
+BEFORE (`v1.0.0`), `icons/mappings/icons.yaml:521-543` — two groups, no style
+axis, no surface map:
+
+```yaml
+bluetooth:
+  surface: wallpaper
+  color_mappings: {COLOR_FOREGROUND: on_backdrop}
+  variants:
+    - {name: bluetooth-on,  template: status-bar/bluetooth/on/default/icon.svg,  output: bluetooth-on.svg}
+    - {name: bluetooth-off, template: status-bar/bluetooth/off/default/icon.svg, output: bluetooth-off.svg}
+  bar_mappings: {widget: bluetooth, icon_size: 24, states: {bluetooth-on: bluetooth-on, bluetooth-off: bluetooth-off}}
+
+settings-panel:                       # the badge art, in a different category
+  surface: dark-glass
+  color_mappings: {COLOR_FOREGROUND: on_surface, ...}
+  variants:
+    - {name: bluetooth,    template: settings-panel/bluetooth/default/icon.svg, color_mappings: {COLOR_FOREGROUND: primary}}
+    - {name: bluetooth-off, template: settings-panel/bluetooth/default/icon.svg}
+```
+
+AFTER — one category, two styles, a surface map (`icons/mappings/icons.yaml:511-578`):
+
+```yaml
+bluetooth:
+  surface: wallpaper
+  serves: [wallpaper, dark-glass]
+  styles: [rune, badge]
+  surface_styles:      # NEW optional field: which style a SURFACE renders
+    wallpaper: rune
+    dark-glass: badge
+  color_mappings: {COLOR_FOREGROUND: on_backdrop}
+  variants:
+    - {name: bluetooth-on,        state: bluetooth-on,  style: rune,  template: status-bar/bluetooth/on/default/icon.svg,  output: bluetooth-on.svg}
+    - {name: bluetooth-off,       state: bluetooth-off, style: rune,  template: status-bar/bluetooth/off/default/icon.svg, output: bluetooth-off.svg}
+    - {name: bluetooth-on-badge,  state: bluetooth-on,  style: badge, surface: dark-glass,
+       template: settings-panel/bluetooth/default/icon.svg, output: bluetooth-on-badge.svg,
+       color_mappings: {COLOR_FOREGROUND: primary}}
+    - {name: bluetooth-off-badge, state: bluetooth-off, style: badge, surface: dark-glass,
+       template: settings-panel/bluetooth/default/icon.svg, output: bluetooth-off-badge.svg,
+       color_mappings: {COLOR_FOREGROUND: on_surface}}
+  bar_mappings: {widget: bluetooth, icon_size: 24, states: {bluetooth-on: bluetooth-on, bluetooth-off: bluetooth-off}}
+```
+
+`settings-panel` is byte-untouched: every hunk of
+`git diff v1.0.0..HEAD --unified=0 -- icons/mappings/icons.yaml` falls inside the
+`bluetooth` block (`@@ -513,4 +513,4 @@ settings:` is the preceding `settings`
+group's closing context) and the diff adds or removes no group key at all
+(`git diff v1.0.0..HEAD -- icons/mappings/icons.yaml | grep -E '^[-+][a-z-]+:$'`
+→ no matches, exit 1). The badge rows point at the panel's template
+instead of copying it (the same single-sourcing the corpus already uses for
+`capture-tool/mic` and `settings-panel/settings`), so the two surfaces cannot
+drift. The panel pins are explicit because the group pin is the bar's
+`on_backdrop`; a badge row that restated it would fail the dead-pin rule.
 
 ## Evidence
 
-(filled at close: render comparison, negative fixtures, gate output, release)
+### Render comparison (pinned itr, byte-level)
+
+```text
+$ PYTHONPATH=~/Development/dotfiles/icon-templates-renderer/src \
+    python3 tickets/req-150-bluetooth-surface-styles/verify-surface-styles.py --base v1.0.0
+verify-surface-styles: base=v1.0.0 surviving=130 rows, new=2 rows (bluetooth/bluetooth-off-badge, bluetooth/bluetooth-on-badge), retired=0
+verify-surface-styles: badge twins verified byte-identical: 2/2
+verify-surface-styles: PASS -- every surviving row renders the same bytes as at the base ref and both badge rows are the panel's own drawing
+exit 0
+```
+
+130 of 130 pre-existing rows are byte-identical (not just geometry/paint: the
+style axis is resolution data, so the renderer's input did not move), and the
+two badge rows are byte-identical to `settings-panel/bluetooth` and
+`settings-panel/bluetooth-off` both AT `v1.0.0` and at head — the panel keeps
+rendering exactly what it rendered, whichever group a consumer names.
+
+### Negative fixtures (the gate bites, 5 surface_styles cases + control)
+
+```text
+$ bash tickets/req-150-bluetooth-surface-styles/verify-negative.sh
+PASS case 1 (surface_styles names an unserved surface): exit 1, ... `surface_styles['solid']` is not a surface the group serves ['wallpaper', 'dark-glass']
+PASS case 2 (surface_styles names an undeclared style): exit 1, ... `surface_styles['wallpaper']` is 'flat'; it must be one of the declared styles ['rune', 'badge']
+PASS case 3 (surface_styles on a group without styles): exit 1, ... battery: `surface_styles` is declared but the group has no `styles` axis
+PASS case 4 (selected style sits on another surface): exit 1, ... selects style 'rune' on 'dark-glass', but rows of that style render on ['wallpaper']
+PASS case 5 (default surface resolves to a non-default style): exit 1, ... is 'badge' but the group's default style is 'rune'
+PASS case 6 (positive control): the live corpus still validates
+verify-negative: PASS -- 5/5 surface_styles violations fail the gate by name, live corpus green
+exit 0
+```
+
+### Corpus tests
+
+```text
+$ python3 - <<'PY' ... load icons/tests/test_icons.py, call every test_ function ...
+PASS test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface
+PASS test_media_controls_carry_active_and_shape_states
+PASS test_schema_major_2_retires_system_rows_and_collapses_ladders
+PASS test_settings_gear_is_one_template_for_bar_and_panel
+4/4 icon tests passed (pytest is not installed in this environment; the runner
+calls the plain-assert functions directly)
+```
+
+### Gates
+
+```text
+$ make gates        # validate + validate-icons + content + templates + configs + desktop + skins + lint + hermetic
+validate-catalog: PASS
+validate-icons: ... groups=23 variants=132 svgs=106 defaults=4 roles=51 legacy_baseline=0
+validate-icons: PASS -- ... styles/state are consistent, `surface_styles` agrees with the rows, ...
+validate-content: PASS    validate-templates: PASS    validate-configs: PASS
+validate-desktop: PASS    validate-skins: PASS
+lint: compileall ... ok    lint: shellcheck -> clean
+hermetic: PASS -- the corpus validates with no HOME, no XDG state and a foreign cwd
+exit 0
+```
+
+The `validate-skins` "skin boundary measured" notes are pre-existing on
+`master` (6 identical notes, none in this change's paths).
+
+## Release
+
+Rule followed (README, "Two version numbers, deliberately independent"):
+**MINOR — additive only: a new icon group/variant, a new template, ...**. This
+slice adds two variants (`bluetooth-on-badge`, `bluetooth-off-badge`) and one
+OPTIONAL schema field; `schema_major` stays 2, no path moved, no template was
+removed or retyped. So the tag is **v1.1.0** (base `v1.0.0`), annotated on the
+close commit, after `make gates` exit 0. A published tag is never moved or
+deleted.
+
+## Consumer pin values this slice needs (reported, not edited)
+
+Live values today (`dotfiles-v3/dotfiles/provisioning/`, read only):
+
+| File | Key | Live | Needed |
+| --- | --- | --- | --- |
+| `assets.yaml` | `assets.tag` | `v1.0.0` | `v1.1.0` |
+| `assets.yaml` | 4 checkout `source` paths (`content/wallpapers/wallpapers.tar.gz`, `icons/templates/`, `icons/mappings/`, `skins/`) | `/assets/v1.0.0/…` | `/assets/v1.1.0/…` |
+| `program-tuple.yaml` | `dotfiles-assets` | `v1.0.0` | `v1.1.0` |
+
+`program-tuple.yaml`'s `ags-platform: v1.2.0` and `contracts: v0.14.0` do not
+move for this slice.
+
+## Integration notes for the consumer chain (no other-repo edits here)
+
+- **Field name:** `surface_styles`, on a group entry beside `styles`. Shape:
+  mapping of surface class -> declared style name; optional; no `schema_major`
+  bump.
+- **Resolution semantics** (platform / runtime / icme must agree):
+  1. `style = group.surface_styles.get(surface, group.styles[0])` when the group
+     declares `styles`, else the implicit `default`;
+  2. the row is the `(state, style)` cell — `bar_mappings.states` still resolves
+     a state to the DEFAULT-style variant and never changes;
+  3. the artifact stem stays `variant.output` (`<stem>@<surface>.svg` for a
+     multi-surface group is the runtime's existing rule, unchanged);
+  4. ink still derives from the surface contract; the badge rows carry explicit
+     pins because their ink is the panel's, not the group's default-surface ink.
+- **`ags-platform`:** `IconRef` resolution needs no new field; the `(group,
+  surface, key)` chain already carries the surface. It must apply step 1 when it
+  picks a style (today it picks the variant directly), so a `bluetooth` slot on
+  `dark-glass` resolves to the badge and on `wallpaper` to the rune.
+- **`dotfiles-runtime`:** the icons manifest producer copies group entries
+  verbatim, so `surface_styles` survives if the producer's schema is permissive;
+  if it validates keys explicitly, add `surface_styles` as optional.
+- **`ags-icme`:** the workbench's style axis reads `styles`; the surface picker
+  shows `surface_styles` (one dropdown per served surface) and writes the map.
+  The badge/rune tiles already exist as rows, so a style click now swaps bytes
+  within one category.
+- **`ags-bar`:** no call-site change is needed for parity: `bluetooth` keeps the
+  variant names `bluetooth-on`/`bluetooth-off` and the same state table, so the
+  bar renders the rune exactly as before. Adopting per-surface choice is a
+  platform-side resolution change (previous bullet), not a per-widget edit.

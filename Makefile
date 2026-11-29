@@ -76,8 +76,11 @@ validate:
 # and an SVG that is not well-formed XML. It now also owns the role contract: every
 # mapping value must be a role in mappings/vocabulary.json, every declared surface
 # must be valid (and a wallpaper surface's ink must be on_backdrop), and the role
-# proposal must name every group and variant. Run it against the corpus, not against
-# a consumer's deployed copy -- the tag must be shippable before it is published.
+# proposal must name every group and variant. The optional `surface_styles` map is
+# held to the rows it resolves: served surfaces only, declared styles only, and the
+# style a surface selects is the style whose rows sit on that surface. Run it against
+# the corpus, not against a consumer's deployed copy -- the tag must be shippable
+# before it is published.
 validate-icons:
 	@$(PYTHON) "$(CURDIR)/scripts/validate-icons.py"
 

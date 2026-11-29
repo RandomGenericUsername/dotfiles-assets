@@ -110,18 +110,22 @@ A published tag is **never moved or deleted**; a fix ships as a new tag. A consu
 
 - `icons/schema.json` — `schema_major: 2`; two typed token families (`{{COLOR_*}}` →
   a declared role or `#rrggbb`; `{{OPACITY_*}}` → a numeric literal `0..1`), group →
-  `surface`/`serves`/`styles` → `color_mappings` →
+  `surface`/`serves`/`styles`/`surface_styles` → `color_mappings` →
   `variants[{name, state, style, template, output}]`, where `template` is relative to
   the group's template root (`icons/templates/<template_dir>`, `template_dir`
   defaulting to `"."`) and several rows may share one canonical drawing; `serves` is
   the surface dimension that replaces the retired `system-*` rows, `styles` the
-  declared state×style axis, `bar_mappings.states` the fixed state→variant table, and
+  declared state×style axis, `surface_styles` the optional surface→style resolution
+  (the bar renders the rune, the panel the badge — one category, several drawings),
+  `bar_mappings.states` the fixed state→variant table, and
   the surface-ink rule (`wallpaper → on_backdrop`, `dark-glass`/`solid` → the
   on-surface family) is the contract. `make validate-icons` enforces it against the
   corpus: every mapping template resolves, every used token is declared and typed,
   every opacity is in `[0,1]`, every rendered surface satisfies the ink rule, every
-  `(state, style)` agrees with the state table, no variant pin restates an inherited
-  value, every SVG parses, and no second group-map file exists beside `icons.yaml`.
+  `(state, style)` agrees with the state table, `surface_styles` names only surfaces
+  the group serves and styles it declares (and the rows sit on the surface that
+  selects them), no variant pin restates an inherited value, every SVG parses, and no
+  second group-map file exists beside `icons.yaml`.
 - `templates/<group>/<name>.vars.schema.json` — one contract per template: JSON Schema for the
   render context plus `schema_major`, `template` and `optional`, closed with
   `additionalProperties: false`. `required` equals the names the template body reads (in `{{ }}`
@@ -176,7 +180,7 @@ Every verb is anchored on the repository root, so `make -C <clone> gates` works 
 ```bash
 make help             # the verbs below
 make validate         # catalog <-> class dirs, schema JSON, and the generated-artifact absence check
-make validate-icons   # mapping templates resolve, COLOR_*/OPACITY_* tokens declared and typed, surfaces/styles consistent, every SVG parses
+make validate-icons   # mapping templates resolve, COLOR_*/OPACITY_* tokens declared and typed, surfaces/styles/surface_styles consistent, every SVG parses
 make validate-content # the tarball holds a top-level default.png; every *.theme is non-empty
 make validate-templates # one vars schema per *.j2/*.tpl; the schema equals the body it describes
 make validate-configs # deployment-fixed configs; one reviewed render token; wlogout Logout = uwsm stop; rofi appearance imported last

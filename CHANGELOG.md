@@ -1,3 +1,36 @@
+## 1.1.0 — one bluetooth category, styles chosen per surface
+
+- **`surface_styles` is a new OPTIONAL per-group field** (`icons/schema.json`,
+  `schema_major` stays **2**: additive, so an existing consumer renders exactly
+  what it rendered before). It maps a surface to one of the group's declared
+  `styles`, which is the piece that was missing between "several drawings exist"
+  and "this surface uses that one": resolution is
+  `style = surface_styles[surface]`, else `styles[0]`, then the `(state, style)`
+  row — `bar_mappings.states` is untouched. Legal only on a group that declares
+  `styles`; keys are surfaces the group serves; values are declared styles; the
+  style a surface selects is the style whose rows sit on that surface; and the
+  group's default `surface` resolves to `styles[0]` so a bare render is
+  unambiguous.
+- **`bluetooth` holds both of its art sets** (`styles: [rune, badge]`) with a row
+  per `state x style`: `bluetooth-on`/`bluetooth-off` are the rune bar art
+  (`wallpaper`, `on_backdrop`) and the new `bluetooth-on-badge`/
+  `bluetooth-off-badge` name the REAL `settings-panel/bluetooth/default/icon.svg`
+  at `surface: dark-glass` with the panel's own pins (`primary` on, `on_surface`
+  off — genuine per-style tints, not restatements of the bar ink).
+  `surface_styles: {wallpaper: rune, dark-glass: badge}` is today's behaviour, so
+  the regrouping changed **no rendered byte**; flipping an entry moves the bar to
+  the badge or the panel to the rune.
+- `settings-panel` is unchanged: its `bluetooth`/`bluetooth-off` rows keep their
+  own template and ink, so a panel that resolves through either group agrees.
+- `scripts/validate-icons.py` enforces the field (styled group only, served
+  surface keys, declared styles, rows on the selected surface, default surface ->
+  default style) and reports a served surface the map does not mention. Corpus:
+  132 rows (130 -> 132, no new template file). Evidence:
+  `tickets/req-150-bluetooth-surface-styles/verify-surface-styles.py` renders all
+  130 surviving rows byte-identically to `v1.0.0` and proves both badge rows are
+  byte-identical to the `settings-panel` rows; `verify-negative.sh` proves the
+  gate bites in 5 cases.
+
 ## 1.0.0 — icons schema_major 2 and the canonical-art collapse
 
 - **`icons/schema.json` is `schema_major: 2`** (REQ-149 slice 3; a MAJOR tag
