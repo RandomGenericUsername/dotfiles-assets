@@ -528,25 +528,27 @@ colour role (or nothing), never a dot selector. The gate reports a
 `scripts/validate-skins.py` enforces this as `skin_boundary_violations()`
 (`make validate-skins`); `make test-skins` names every offending rule through
 `skins/tests/test_skin_boundary.py`. Enforcement is staged by
-`BOUNDARY_TARGETS`: the bar target (`ags`) and the wallpaper overlay target
-(`ags-wallpaper-selector`, REQ-005) are the surfaces the owner reviewed and
-fail now; the other six app targets are measured in the gate notes with the
-same law but are not failed in this slice (owner decision 2026-11-13:
+`BOUNDARY_TARGETS`: the bar target (`ags`), the wallpaper overlay target
+(`ags-wallpaper-selector`, REQ-005) and the clipboard overlay target
+(`ags-clipboard`, REQ-042) are the surfaces the owner reviewed and fail now;
+the other five app targets are measured in the gate notes with the same law
+but are not failed in this slice (owner decision 2026-11-13:
 migration-documented, not corpus-wide red). Extending the tuple is the
 migration switch. Layout tokens (`layout.<app>`) stay TSX-owned either way.
 
-The wallpaper selector is a **layer-shell overlay**, so its outer role is
-`surface.panel` (never `surface.window`). It is also paint-only: the control
-bar, settings popover, grid, search, looks and commit action are styled by
-role and state; the app owns the live dot, the selected ring and the commit
-progress nodes.
+The wallpaper selector is a **layer-shell overlay**: its control bar takes the
+optional `surface.overlay` role and the contact sheet keeps `surface.panel`
+(never `surface.window`). It is also paint-only: the control bar, settings
+panel, grid, search, looks and commit action are styled by role and state; the
+app owns the live dot, the selected ring and the commit progress nodes.
 
 ## Overlay app implementation pattern (REQ-005, binding)
 
-AGS layer-shell overlays use **`surface.panel`** (never `surface.window`). The
-optional root `[host]` policy delegates `surface.panel.radius` /
-`border-width` (plus card/control/cell radii), so an overlay follows the
-compositor's rounding and border size.
+AGS layer-shell overlays use **`surface.overlay`** where the manifest declares
+that optional role (the wallpaper selector's control bar), otherwise
+**`surface.panel`** (never `surface.window`). The optional root `[host]` policy
+delegates `surface.panel.radius` / `border-width` (plus card/control/cell
+radii), so an overlay follows the compositor's rounding and border size.
 
 The app owns layout/structure/content; the skin template styles the
 app-declared classes with role tokens (the sound panel's `.audio-*` pattern).
@@ -569,11 +571,11 @@ Rules learned in REQ-005:
   compositor popup; its grab/pointer focus can survive the unmap until motion
   and swallow the next same-spot click. Use the mock's in-page panel
   (`.settings-pop`) with a full-window catcher; the skin paints the panel.
-- **`surface.overlay` is an experiment, not the release line.** contracts
-  v0.14.0 / assets v0.23.0 added it during the REQ-005 exploration; the
-  composition pins the established **assets v0.22.3**, which maps the overlay
-  to `surface.panel`. Do not consume `surface.overlay` and do not copy the
-  v0.23.0 template into a new app skin.
+- **`surface.overlay` is optional and additive.** contracts v0.14.0 / assets
+  v0.23.0 added it for the REQ-005 overlay exploration. Consume it only where
+  the manifest declares the role (the wallpaper selector's control bar); every
+  other overlay keeps `surface.panel`. Do not copy the v0.23.0 template into a
+  new app skin without also declaring the role in its manifest.
 
 Canonical batch record with the live state, architecture rules and the pending
 design index: `dotfiles-v3/docs/117-redesign-batch.md` (workspace path).

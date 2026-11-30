@@ -80,6 +80,19 @@ APP_TEMPLATES = {
             ".audio-app-tile-fallback",
             ".audio-player-identity",
             ".audio-tray-player-identity",
+            ".bt-surface",
+            ".bt-head-title",
+            ".bt-section-label",
+            ".bt-card",
+            ".bt-row",
+            ".bt-pill",
+            ".bt-pill.accent",
+            ".bt-pill.danger",
+            ".bt-badge",
+            ".bt-nearby-toggle",
+            ".bt-adapter",
+            ".bt-foot-row",
+            ".bt-foot-icon",
         ],
         "tokens": {
             "SKIN_SURFACE_PANEL_BG",
@@ -129,10 +142,62 @@ APP_TEMPLATES = {
     "ags-clipboard": {
         "selectors": [
             "window#clipboard-window",
+            ".clipboard-root",
             ".clipboard-panel",
-            ".clipboard-search",
+            ".clipboard-full",
+            ".clipboard-compact",
+            ".clipboard-control-bar",
+            ".clipboard-pins-panel",
             ".clipboard-card",
-            ".clipboard-head",
+            ".clipboard-stage-card",
+            ".clipboard-peek-card",
+            ".clipboard-pin-card",
+            ".clipboard-card:hover",
+            ".clipboard-stage-card:hover",
+            ".clipboard-peek-card:hover",
+            ".clipboard-pin-card:hover",
+            ".clipboard-stage-body",
+            ".clipboard-peek-body",
+            ".clipboard-pin-body",
+            ".clipboard-search-box",
+            ".clipboard-search-box.focused",
+            ".clipboard-search",
+            ".clipboard-search:focus",
+            ".clipboard-search:focus-visible",
+            ".clipboard-chip",
+            ".clipboard-pins-pill",
+            ".clipboard-nav-arrow",
+            ".clipboard-strip-arrow",
+            ".clipboard-keycap",
+            ".clipboard-chip:hover",
+            ".clipboard-pins-pill:hover",
+            ".clipboard-nav-arrow:hover",
+            ".clipboard-strip-arrow:hover",
+            ".clipboard-chip.selected",
+            ".clipboard-gear",
+            ".clipboard-bar-button",
+            ".clipboard-open-chip",
+            ".clipboard-view-tab",
+            ".clipboard-segment-button",
+            ".clipboard-incognito",
+            ".clipboard-clear",
+            ".clipboard-gear:hover",
+            ".clipboard-bar-button:hover",
+            ".clipboard-open-chip:hover",
+            ".clipboard-view-tab:hover",
+            ".clipboard-segment-button:hover",
+            ".clipboard-incognito:hover",
+            ".clipboard-clear:hover",
+            ".clipboard-gear:focus-visible",
+            ".clipboard-bar-button:focus-visible",
+            ".clipboard-open-chip:focus-visible",
+            ".clipboard-view-tab:focus-visible",
+            ".clipboard-segment-button:focus-visible",
+            ".clipboard-view-tab.active",
+            ".clipboard-bar-button.is-on",
+            ".clipboard-segment-button.selected",
+            ".clipboard-settings",
+            ".clipboard-settings-catcher",
             ".clipboard-empty",
         ],
         "tokens": {
@@ -144,14 +209,26 @@ APP_TEMPLATES = {
             "SKIN_SURFACE_PANEL_BLUR",
             "SKIN_SURFACE_CARD_BG",
             "SKIN_SURFACE_CARD_BORDER",
+            "SKIN_SURFACE_CARD_BORDER_WIDTH",
             "SKIN_SURFACE_CARD_RADIUS",
+            "SKIN_SURFACE_CONTROL_BG",
+            "SKIN_SURFACE_CONTROL_BORDER",
+            "SKIN_SURFACE_CONTROL_BORDER_WIDTH",
             "SKIN_SURFACE_CONTROL_RADIUS",
+            "SKIN_SURFACE_PILL_BG",
+            "SKIN_SURFACE_PILL_BORDER",
+            "SKIN_SURFACE_PILL_BORDER_WIDTH",
+            "SKIN_SURFACE_PILL_RADIUS",
+            "SKIN_STATE_HOVER_FILL",
+            "SKIN_STATE_HOVER_INK",
+            "SKIN_STATE_HOVER_RING",
+            "SKIN_STATE_FOCUS_RING",
+            "SKIN_STATE_SELECTED_FILL",
+            "SKIN_STATE_SELECTED_INK",
             "SKIN_INK_INK",
             "SKIN_INK_INK_DIM",
-            "SKIN_INK_ACCENT",
             "SKIN_TYPE_FONT_FAMILY",
-            "SKIN_TYPE_SIZE_TITLE",
-            "SKIN_TYPE_SIZE_BODY",
+            "SKIN_TYPE_SIZE_CAPTION",
         },
     },
     "ags-notifications": {
@@ -658,6 +735,229 @@ def test_ags_icon_only_sound_controls_are_bare() -> None:
 def test_ags_removed_muted_note_selector() -> None:
     """Owner QA: the removed note has no dead selector left in the target."""
     assert ".audio-hero-note" not in TEMPLATE.read_text()
+
+
+def test_ags_expands_the_terminal_host_rectangle_set() -> None:
+    """REGRESSION (v1.2.0): the Wi-Fi/Bluetooth popover rules must survive.
+
+    The previous host generation expanded 36 `border-radius: 0px` declarations
+    from this template; v1.2.0 shipped 23 because the v0.23.0 branch was cut
+    before the REQ-007/REQ-009 paint landed. The popover rules are not
+    optional: six skins share this sheet and the apps apply these classes.
+    """
+    text = TEMPLATE.read_text()
+    for block in ("Wi-Fi popover — REQ-007", "Bluetooth popover — REQ-009"):
+        assert block in text, block
+    # The host supplies Hyprland's 0 rectangle radii; terminal-host delegates
+    # window/panel/card/control/cell through its [host] policy.
+    host = {
+        "surface.window.radius": 0,
+        "surface.window.border-width": 1,
+        "surface.panel.radius": 0,
+        "surface.panel.border-width": 1,
+        "surface.card.radius": 0,
+        "surface.control.radius": 0,
+        "surface.cell.radius": 0,
+    }
+    tokens = validate_skins._resolve_manifest(
+        load_manifest("terminal-host"), "dark", host
+    )
+    css = validate_skins.expand_template(text, tokens)
+    assert css.count("border-radius: 0px;") == 36
+    assert css.count("border-radius: 2px;") == 5
+    assert css.count("border-radius: 8px;") == 1
+    for selector in (
+        ".wifi-surface",
+        ".wifi-settings-surface",
+        ".wifi-row",
+        ".wifi-row-action",
+        ".wifi-pw-field",
+        ".wifi-btn.cancel",
+        ".wifi-btn.join",
+        ".bt-surface",
+        ".bt-card",
+        ".bt-row",
+        ".bt-pill",
+        ".bt-badge",
+        ".bt-foot-icon",
+    ):
+        assert selector in css, selector
+        if selector == ".bt-badge":
+            assert "border-radius: 2px;" in _rule(css, selector), selector
+        else:
+            assert "border-radius: 0px;" in _rule(css, selector), selector
+
+
+def test_wallpaper_selector_look_frame_uses_control_radius() -> None:
+    """REGRESSION (v1.2.0): the app-owned selected ring keeps the chip radius."""
+    text = (TEMPLATES / "ags-wallpaper-selector.gtk.css.j2").read_text()
+    assert ".ws-look-frame" in text
+    for name in MANIFEST_NAMES:
+        css = render(text, name, "dark")
+        control = resolved(name)["surface"]["control"]
+        rule = _rule(css, ".ws-look-frame")
+        assert f"border-radius: {control['radius']}px;" in rule, name
+
+
+def test_ags_bluetooth_panel_is_paint_only_on_the_panel_role() -> None:
+    """REQ-009: the Bluetooth popover is a layer-shell surface.panel overlay."""
+    text = TEMPLATE.read_text()
+    assert "Bluetooth popover — REQ-009" in text
+    block = text[text.index("Bluetooth popover — REQ-009") :]
+    assert "SKIN_SURFACE_PANEL_BG" in block
+    assert "SKIN_SURFACE_WINDOW_BG" not in block
+    assert "SKIN_SURFACE_OVERLAY_BG" not in block
+    for selector in (
+        ".bt-surface",
+        ".bt-card",
+        ".bt-row",
+        ".bt-pill",
+        ".bt-pill.accent",
+        ".bt-pill.danger",
+        ".bt-badge",
+        ".bt-adapter",
+        ".bt-foot-row",
+    ):
+        assert selector in block, selector
+    # No app layout may be re-declared: insets, heights and margins are
+    # TSX/app-CSS-owned. Radius/border-width/padding roles are the exception
+    # (padding is absent here entirely).
+    for prop in ("min-height", "min-width", "margin", "padding", "gap"):
+        assert not re.search(rf"(?m)^\s*{prop}\s*:", block), prop
+    # Role geometry follows each skin rather than a literal.
+    glass = render(text, "glass")
+    surface = _rule(glass, ".bt-surface")
+    card = _rule(glass, ".bt-card")
+    row = _rule(glass, ".bt-row")
+    pill = _rule(glass, ".bt-pill")
+    badge = _rule(glass, ".bt-badge")
+    for declarations in (surface, card, row, pill, badge):
+        assert "border-radius:" in declarations
+    assert "box-shadow:" in surface
+    assert "backdrop-filter:" in surface
+    # State paint survives the USER-priority composed provider.
+    for selector in (
+        ".bt-card.is-connected",
+        ".bt-card.is-connected.is-confirming",
+        ".bt-card.is-connected.is-busy",
+        ".bt-row.is-confirming",
+        ".bt-row.is-busy",
+    ):
+        assert selector in block, selector
+    connected = _rule(glass, ".bt-card.is-connected")
+    assert "SKIN_INK_ACCENT" not in connected  # tokens are already expanded
+    assert "background-color:" in connected
+    assert "border-color:" in connected
+
+
+CLIPBOARD = TEMPLATES / "ags-clipboard.gtk.css.j2"
+
+
+def test_ags_clipboard_is_paint_only_with_no_content_rules() -> None:
+    """REQ-042: type headers/dots and per-kind state belong to the app."""
+    text = CLIPBOARD.read_text()
+    code = validate_skins._strip_comments(text)
+    for owned in (
+        ".kind-",
+        "clipboard-type-dot",
+        "clipboard-filter-dot",
+        "clipboard-head",
+        "clipboard-pin-button",
+    ):
+        assert owned not in code, owned
+    assert not re.search(
+        r"\.clipboard-card\s*\{[^{}]*min-width\s*:\s*260px", text
+    ), "the clipboard card re-clamps the app width"
+
+
+def test_ags_clipboard_uses_panel_not_window_or_overlay() -> None:
+    """REQ-042: the clipboard is a layer-shell overlay on surface.panel."""
+    text = CLIPBOARD.read_text()
+    assert "SKIN_SURFACE_PANEL_BG" in text
+    assert "SKIN_SURFACE_WINDOW_BG" not in text
+    assert "SKIN_SURFACE_OVERLAY_BG" not in text
+    for selector in (
+        ".clipboard-full",
+        ".clipboard-compact",
+        ".clipboard-control-bar",
+        ".clipboard-pins-panel",
+    ):
+        assert selector in text, selector
+
+
+def test_ags_clipboard_roles_follow_each_skins_geometry() -> None:
+    """REQ-042: panel/card/control/pill radii come from the active skin."""
+    text = CLIPBOARD.read_text()
+    for name in MANIFEST_NAMES:
+        css = render(text, name, "dark")
+        tokens = resolved(name)
+        panel = tokens["surface"]["panel"]
+        card = tokens["surface"]["card"]
+        control = tokens["surface"]["control"]
+        pill = tokens["surface"]["pill"]
+        for selector in (
+            ".clipboard-full",
+            ".clipboard-compact",
+            ".clipboard-control-bar",
+            ".clipboard-pins-panel",
+        ):
+            rule = _rule(css, selector)
+            assert f"background-color: {panel['bg']};" in rule, (name, selector)
+            assert f"border-radius: {panel['radius']}px;" in rule, (
+                name,
+                selector,
+            )
+        for selector in (
+            ".clipboard-card",
+            ".clipboard-stage-card",
+            ".clipboard-peek-card",
+            ".clipboard-pin-card",
+        ):
+            rule = _rule(css, selector)
+            assert f"background-color: {card['bg']};" in rule, (name, selector)
+            assert f"border-radius: {card['radius']}px;" in rule, (
+                name,
+                selector,
+            )
+        for selector in (
+            ".clipboard-chip",
+            ".clipboard-pins-pill",
+            ".clipboard-nav-arrow",
+            ".clipboard-strip-arrow",
+        ):
+            rule = _rule(css, selector)
+            assert f"border-radius: {pill['radius']}px;" in rule, (
+                name,
+                selector,
+            )
+        for selector in (
+            ".clipboard-gear",
+            ".clipboard-bar-button",
+            ".clipboard-open-chip",
+        ):
+            rule = _rule(css, selector)
+            assert f"border-radius: {control['radius']}px;" in rule, (
+                name,
+                selector,
+            )
+
+
+def test_ags_clipboard_settings_are_in_page_not_a_popover() -> None:
+    """REQ-042: settings use the in-page panel + catcher, never popover nodes."""
+    text = CLIPBOARD.read_text()
+    code = validate_skins._strip_comments(text)
+    assert ".clipboard-settings {" in code
+    assert ".clipboard-settings-catcher {" in code
+    assert "popover" not in code.lower()
+    assert "> contents" not in code
+    glass = render(text, "glass", "dark")
+    tokens = resolved("glass")
+    card = tokens["surface"]["card"]
+    catcher = _rule(glass, ".clipboard-settings-catcher")
+    settings = _rule(glass, ".clipboard-settings")
+    assert "background-color: transparent;" in catcher, catcher
+    assert f"background-color: {card['bg']};" in settings, settings
+    assert f"border-radius: {card['radius']}px;" in settings, settings
 
 
 @pytest.mark.parametrize("target", sorted(APP_TEMPLATES))
