@@ -71,11 +71,12 @@ a token. A rendered SVG is never committed here (spine AD-11).
   group's styles a **surface** renders, e.g. `{wallpaper: rune, dark-glass: badge}`.
   It is what lets ONE category carry several drawings — the bar's rune and the
   panel's badge — instead of one group per drawing. Rules: legal only on a group
-  that declares `styles`; every key is a surface the group serves; every value is a
-  declared style; the style a surface selects is the style whose rows sit on that
-  surface; and the group's default `surface` resolves to the default style
-  (`styles[0]`), so a bare render is unambiguous. A surface the map does not
-  mention resolves to `styles[0]`. The consumer resolves
+  that declares `styles`; the map is non-empty; every key is a surface the group
+  serves; every value is a declared style. It is a render-time choice, so **any
+  declared style may be selected on any served surface** — the styles' rows are not
+  tied to the surface that selects them, and the group's default `surface` does not
+  have to resolve to `styles[0]`. A surface the map does not mention resolves to
+  `styles[0]`. The consumer resolves
   `style = surface_styles[surface] or styles[0]` and then looks up `(state, style)`;
   `bar_mappings.states` is untouched by it.
 - a variant row carries `name`, `state`, `style`, `template`, `output` and its own
@@ -93,17 +94,18 @@ a token. A rendered SVG is never committed here (spine AD-11).
 Bluetooth ships both of its drawings under **one** group instead of one group per
 drawing:
 
-| Style | Surface | Rows | Art |
+| Style | Served on | Rows | Art |
 | --- | --- | --- | --- |
-| `rune` | `wallpaper` (bar) | `bluetooth-on`, `bluetooth-off` | `status-bar/bluetooth/{on,off}/default/icon.svg` |
-| `badge` | `dark-glass` (panel) | `bluetooth-on-badge`, `bluetooth-off-badge` | `settings-panel/bluetooth/default/icon.svg` (the panel's real template, shared — not a copy) |
+| `rune` | any served surface (default: `wallpaper`, bar) | `bluetooth-on`, `bluetooth-off` | `status-bar/bluetooth/{on,off}/default/icon.svg` |
+| `badge` | any served surface (default: `dark-glass`, panel) | `bluetooth-on-badge`, `bluetooth-off-badge` | `settings-panel/bluetooth/default/icon.svg` (the panel's real template, shared — not a copy) |
 
 `surface_styles: {wallpaper: rune, dark-glass: badge}` is today's behaviour, so the
 split changed no rendered bytes; flipping an entry is what moves the bar to the
-badge or the panel to the rune. The badge rows carry the panel's own ink as
-explicit pins (`primary` on, `on_surface` off) because the group pin is the bar's
-`on_backdrop`; `settings-panel` keeps its `bluetooth`/`bluetooth-off` rows and ink
-untouched.
+badge or the panel to the rune. Neither style carries a row-level `surface`: both
+are selectable on every surface the group serves. The badge rows carry the panel's
+own ink as explicit pins (`primary` on, `on_surface` off) because the group pin is
+the bar's `on_backdrop`; `settings-panel` keeps its `bluetooth`/`bluetooth-off`
+rows and ink untouched.
 
 ## Canonical art (REQ-149 slice 3)
 

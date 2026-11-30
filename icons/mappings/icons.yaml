@@ -522,8 +522,10 @@ settings:
 #
 # `surface_styles` is the last link — it says which style a SURFACE renders, so
 # the bar and the panel choose independently instead of living in two groups.
-# The defaults below are today's behaviour (bar/wallpaper = rune, panel/
-# dark-glass = badge), so nothing changes on screen until an entry is flipped.
+# It is a render-time choice: ANY served surface may select ANY declared style
+# (flip `wallpaper: badge` and the bar legally renders the panel drawing). The
+# defaults below are today's behaviour (bar/wallpaper = rune, panel/dark-glass =
+# badge), so nothing changes on screen until an entry is flipped.
 bluetooth:
   surface: wallpaper
   serves:
@@ -554,13 +556,14 @@ bluetooth:
       output: bluetooth-off.svg
     # The panel drawing names the REAL settings-panel badge template, not a
     # copy, so the two surfaces cannot drift apart. The pins are the panel's
-    # real pins, unchanged: on = the accent tint, off = the panel ink. Both are
-    # panel-surface values, hence explicit here — the group pin answers for the
-    # bar, and a pin that restated the inherited on_backdrop would fail the gate.
+    # real pins, unchanged: on = the accent tint, off = the panel ink. They are
+    # genuine tints, not restatements of the group's bar pin, so they stay on the
+    # row whether it renders on dark-glass or is selected over the wallpaper. A
+    # row-level `surface` would narrow the style again; these rows are served on
+    # every surface of the group.
     - name: bluetooth-on-badge
       state: bluetooth-on
       style: badge
-      surface: dark-glass
       template: settings-panel/bluetooth/default/icon.svg
       output: bluetooth-on-badge.svg
       color_mappings:
@@ -568,7 +571,6 @@ bluetooth:
     - name: bluetooth-off-badge
       state: bluetooth-off
       style: badge
-      surface: dark-glass
       template: settings-panel/bluetooth/default/icon.svg
       output: bluetooth-off-badge.svg
       color_mappings:

@@ -77,8 +77,9 @@ validate:
 # mapping value must be a role in mappings/vocabulary.json, every declared surface
 # must be valid (and a wallpaper surface's ink must be on_backdrop), and the role
 # proposal must name every group and variant. The optional `surface_styles` map is
-# held to the rows it resolves: served surfaces only, declared styles only, and the
-# style a surface selects is the style whose rows sit on that surface. Run it against
+# held only to its own shape: served surfaces as keys, declared styles as values,
+# a `styles` axis on the group, and no empty map. It is a render-time choice, so
+# any declared style is selectable on any served surface. Run it against
 # the corpus, not against a consumer's deployed copy -- the tag must be shippable
 # before it is published.
 validate-icons:

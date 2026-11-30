@@ -128,9 +128,10 @@ def test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface() -> None
     assert group["surface_styles"] == {"wallpaper": "rune", "dark-glass": "badge"}
     assert group["serves"] == ["wallpaper", "dark-glass"]
     assert group["surface"] == "wallpaper"
-    # The group's default surface resolves to the default style, so a bare render
-    # is unambiguous.
-    assert group["surface_styles"][group["surface"]] == group["styles"][0]
+    # `surface_styles` is a render-time choice, not a row-placement contract: the
+    # group's default surface may select a non-default style and any declared
+    # style may be selected on any served surface (REQ-150 correction).
+    assert group["styles"][0] == "rune"
     # The bar's state table is resolution data and does not move.
     assert group["bar_mappings"]["states"] == {
         "bluetooth-on": "bluetooth-on",
@@ -159,15 +160,17 @@ def test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface() -> None
         assert "color_mappings" not in variants[name]
 
     # The badge set is the PANEL art: the real settings-panel template (not a
-    # copy), dark-glass surface, and the panel's own pins -- on = accent tint,
-    # off = the panel ink. `settings-panel` keeps its own rows and ink.
+    # copy) and the panel's own pins -- on = accent tint, off = the panel ink.
+    # No row-level `surface`: the style is served on every surface of the group,
+    # so a flip of `surface_styles` is legal. `settings-panel` keeps its own rows
+    # and ink.
     panel = _variants("settings-panel")
     for name, panel_name in (
         ("bluetooth-on-badge", "bluetooth"),
         ("bluetooth-off-badge", "bluetooth-off"),
     ):
         assert variants[name]["style"] == "badge"
-        assert variants[name]["surface"] == "dark-glass"
+        assert "surface" not in variants[name]
         assert variants[name]["template"] == panel[panel_name]["template"]
     assert variants["bluetooth-on-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
     assert variants["bluetooth-off-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "on_surface"

@@ -11,11 +11,14 @@
 >
 > **REQ-150 note (styles, not groups).** The `bluetooth` category now carries the
 > panel's badge drawing as a second STYLE (`styles: [rune, badge]`) instead of
-> living only in `settings-panel`; `surface_styles` says the bar renders `rune`
-> and the panel renders `badge`. `bluetooth-on-badge` / `bluetooth-off-badge` are
+> living only in `settings-panel`; `surface_styles` says which style a surface
+> renders (today: bar `rune`, panel `badge`), and any declared style may be
+> selected on any served surface. `bluetooth-on-badge` / `bluetooth-off-badge` are
 > the `settings-panel`/`bluetooth` + `bluetooth-off` rows re-approached through
-> that category, so their role and surface rows below are the SAME decisions, not
-> new ones (`primary` on, `on_surface` off, `dark-glass`).
+> that category, so their role and ink rows below are the SAME decisions, not
+> new ones (`primary` on, `on_surface` off). The rows carry no row-level `surface`
+> since v1.1.1: the badge style is served on every surface of the group, with the
+> same ink pins.
 
 **Status: APPROVED and APPLIED in Phase B (2026-10-30).** The user approved all ten
 judgment calls and every table row exactly as proposed; `icons.yaml` and
