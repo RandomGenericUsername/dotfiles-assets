@@ -256,3 +256,113 @@ move for this slice.
   variant names `bluetooth-on`/`bluetooth-off` and the same state table, so the
   bar renders the rune exactly as before. Adopting per-surface choice is a
   platform-side resolution change (previous bullet), not a per-widget edit.
+
+## v1.1.1 correction — the flip is legal
+
+Owner-approved correction to the v1.1.0 contract. The owner's feature is "one
+category holding several drawings; ANY served surface may choose ANY declared
+style" (bar = badge, panel = rune). Two validator rules added in v1.1.0 blocked
+exactly that, and the badge rows carried a row-level `surface: dark-glass` that
+narrowed the style. `v1.1.0` stays published and is never moved.
+
+### Relaxed rules
+
+`surface_styles` validation now keeps ONLY (all other v1.1.0 rules intact):
+
+1. the group declares `styles`;
+2. the map is a non-empty mapping;
+3. every key is a surface the group serves (`serves`);
+4. every value is one of the group's declared `styles`.
+
+Removed: "the style a surface selects must be the style whose rows sit on that
+surface" and "the group's default surface must resolve to `styles[0]`". Any
+declared style is selectable on any served surface.
+
+`bluetooth-on-badge` / `bluetooth-off-badge` lost their `surface: dark-glass`
+override and are served on every surface of the group. Their pins are unchanged
+(`primary` on, `on_surface` off); row count stays 132.
+
+### Validator
+
+```text
+$ python3 scripts/validate-icons.py
+validate-icons: ... groups=23 variants=132 svgs=106 defaults=4 roles=51 legacy_baseline=0
+validate-icons: PASS -- ... `surface_styles` names served surfaces and declared styles, ...
+exit 0
+```
+
+### Negative fixtures + flip-positive (6 cases)
+
+```text
+$ bash tickets/req-150-bluetooth-surface-styles/verify-negative.sh
+PASS case 1 (surface_styles names an unserved surface): exit 1, ... `surface_styles['solid']` is not a surface the group serves ['wallpaper', 'dark-glass']
+PASS case 2 (surface_styles names an undeclared style): exit 1, ... `surface_styles['wallpaper']` is 'flat'; it must be one of the declared styles ['rune', 'badge']
+PASS case 3 (surface_styles on a group without styles): exit 1, ... battery: `surface_styles` is declared but the group has no `styles` axis
+PASS case 4 (surface_styles is an empty map): exit 1, ... `surface_styles` is empty -- omit the field when the group does not vary by surface
+PASS case 5 (flipped surface_styles validates (wallpaper: badge, dark-glass: rune)): exit 0, validate-icons: PASS ...
+PASS case 6 (positive control): the live corpus still validates
+verify-negative: PASS -- 4/4 surface_styles violations fail the gate by name, the style flip validates, live corpus green
+exit 0
+```
+
+### Render comparison
+
+```text
+$ PYTHONPATH=~/Development/dotfiles/icon-templates-renderer/src \
+    python3 tickets/req-150-bluetooth-surface-styles/verify-surface-styles.py --base v1.0.0
+verify-surface-styles: base=v1.0.0 surviving=130 rows, new=2 rows (bluetooth/bluetooth-off-badge, bluetooth/bluetooth-on-badge), retired=0
+verify-surface-styles: badge twins verified byte-identical: 2/2
+verify-surface-styles: PASS -- every surviving row renders the same bytes as at the base ref and both badge rows are the panel's own drawing
+exit 0
+
+$ ... verify-surface-styles.py --base v1.1.0
+verify-surface-styles: base=v1.1.0 surviving=132 rows, new=0 rows (), retired=0
+verify-surface-styles: badge twins verified byte-identical: 2/2
+verify-surface-styles: PASS -- every surviving row renders the same bytes as at the base ref and both badge rows are the panel's own drawing
+exit 0
+```
+
+The second run proves the correction itself moved no rendered byte relative to
+`v1.1.0`; the first proves the 130 v1.0.0 rows still match and both badge rows
+still equal the `settings-panel` twins.
+
+### Gates
+
+```text
+$ make gates
+validate-catalog: ... tag=v1.1.1 ... PASS
+validate-icons: ... variants=132 ... PASS
+validate-content: PASS   validate-templates: PASS   validate-configs: PASS
+validate-desktop: PASS   validate-skins: PASS
+lint: compileall ... ok   lint: shellcheck -> clean
+hermetic: PASS -- the corpus validates with no HOME, no XDG state and a foreign cwd
+exit 0
+```
+
+### Corpus tests
+
+```text
+$ python3 - <<'PY' ... call every test_ function in icons/tests/test_icons.py ...
+PASS test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface
+PASS test_media_controls_carry_active_and_shape_states
+PASS test_schema_major_2_retires_system_rows_and_collapses_ladders
+PASS test_settings_gear_is_one_template_for_bar_and_panel
+4/4 icon tests passed
+exit 0
+```
+
+### Release
+
+**PATCH** (corrective): paths unchanged (no file added/removed, no template
+retyped), `schema_major` stays 2, row count stays 132, so the tag is **v1.1.1**
+(base `v1.1.0`), annotated on the close commit. `v1.1.0` is not moved.
+
+Consumer pins this correction needs (reported, not edited):
+
+| File | Key | Live | Needed |
+| --- | --- | --- | --- |
+| `assets.yaml` | `assets.tag` | `v1.0.0` | `v1.1.1` |
+| `assets.yaml` | 4 checkout `source` paths (`content/wallpapers/wallpapers.tar.gz`, `icons/templates/`, `icons/mappings/`, `skins/`) | `/assets/v1.0.0/…` | `/assets/v1.1.1/…` |
+| `program-tuple.yaml` | `dotfiles-assets` | `v1.0.0` | `v1.1.1` |
+
+Deviations: none.

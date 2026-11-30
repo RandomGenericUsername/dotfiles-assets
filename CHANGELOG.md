@@ -1,3 +1,28 @@
+## 1.1.1 — correct the `surface_styles` contract: any served surface may pick any style
+
+- **The two narrowing rules are removed.** v1.1.0 made the map validate against
+  the rows: a surface's selected style had to be the style whose rows sat on that
+  surface, and the group's default `surface` had to resolve to `styles[0]`. That
+  blocked the owner's actual feature — "one category holding several drawings;
+  ANY served surface may choose ANY declared style" (bar = badge, panel = rune).
+  `surface_styles` validation now keeps only: the group declares `styles`, the map
+  is non-empty, every key is a served surface, every value is a declared style.
+  Any declared style may be selected on any served surface; the default `surface`
+  may select a non-default style.
+- **The two `bluetooth` badge rows lose their row-level `surface: dark-glass`.**
+  That override narrowed the style; without it `bluetooth-on-badge` and
+  `bluetooth-off-badge` are served on every surface of the group. Their real pins
+  are unchanged (`COLOR_FOREGROUND: primary` on, `on_surface` off), so the ink
+  semantics did not move. Row count stays 132; no template changed.
+- **Fixtures updated.** The negative harness replaces the two retired violations
+  with the empty-map case and adds the positive flip
+  (`surface_styles: {wallpaper: badge, dark-glass: rune}` validates). Evidence:
+  `tickets/req-150-bluetooth-surface-styles/verify-surface-styles.py` still
+  renders the 130 surviving rows byte-identically to `v1.0.0` and both badge rows
+  byte-identically to the `settings-panel` twins; `verify-negative.sh` is green.
+- **PATCH**: paths unchanged, no `schema_major` move (`2`); `v1.1.0` stays
+  published and is never moved.
+
 ## 1.1.0 — one bluetooth category, styles chosen per surface
 
 - **`surface_styles` is a new OPTIONAL per-group field** (`icons/schema.json`,

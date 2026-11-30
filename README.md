@@ -123,8 +123,8 @@ A published tag is **never moved or deleted**; a fix ships as a new tag. A consu
   corpus: every mapping template resolves, every used token is declared and typed,
   every opacity is in `[0,1]`, every rendered surface satisfies the ink rule, every
   `(state, style)` agrees with the state table, `surface_styles` names only surfaces
-  the group serves and styles it declares (and the rows sit on the surface that
-  selects them), no variant pin restates an inherited value, every SVG parses, and no
+  the group serves and styles it declares (any declared style may be selected on any
+  served surface), no variant pin restates an inherited value, every SVG parses, and no
   second group-map file exists beside `icons.yaml`.
 - `templates/<group>/<name>.vars.schema.json` — one contract per template: JSON Schema for the
   render context plus `schema_major`, `template` and `optional`, closed with
