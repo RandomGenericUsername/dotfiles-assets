@@ -1,3 +1,26 @@
+## 1.2.0 — declare every surface the brightness and media groups paint on
+
+- **`brightness` serves `[wallpaper, dark-glass]`.** Its only call site is the
+  dark-glass settings panel's slider glyph (`BrightnessSlider.tsx`), but the
+  group declared only its default `wallpaper` layer. The surface-aware chain
+  asked for a panel render the group said it did not have, so the glyph blanked.
+  `surface` stays `wallpaper` and the group's `on_backdrop` pin does not move;
+  the dark-glass ink derives at render time.
+- **`media-controls`, `media-transport` and `media-transport-panel` serve
+  `wallpaper` as well as their default `dark-glass`.** The bar's media strip
+  paints the same transport row over the wallpaper (`TransportRow`); the groups
+  previously declared only the panel/tray layer, so the strip's glyphs blanked
+  under the surface-aware chain. Panel and tray callers keep `dark-glass`.
+- **No row, template, token, output stem or ink changed.** All 132 rows render
+  byte-identically to `v1.1.1`; the declared surfaces are resolution data only.
+  Because these four groups are now multi-surface, the consumer's mechanical
+  naming derives `brightness@wallpaper.svg` / `brightness@dark-glass.svg` and
+  `<stem>@<surface>.svg` for the three media groups; single-surface groups keep
+  `<stem>.svg`. The multi-surface set grows by exactly those four groups; every
+  other group's surface set is unchanged.
+- **MINOR** (additive `serves` entries; paths, rows and `schema_major` stay put,
+  `schema_major` remains `2`). `v1.1.1` stays published and is never moved.
+
 ## 1.1.1 — correct the `surface_styles` contract: any served surface may pick any style
 
 - **The two narrowing rules are removed.** v1.1.0 made the map validate against

@@ -2,7 +2,7 @@
 id: req-151
 title: "Declare every surface the brightness and media groups paint on"
 kind: requirement
-status: in-progress
+status: done
 lane: 2 — bounded correction
 links:
   openspec: none
@@ -53,12 +53,75 @@ Consumer call sites, `ags-bar` at tag `v0.6.38`:
 
 ## Acceptance
 
-- [ ] The four groups declare every surface they are painted on.
-- [ ] Every unhanged row renders byte-identically at the base tag; no template,
+- [x] The four groups declare every surface they are painted on.
+- [x] Every unchanged row renders byte-identically at the base tag; no template,
       row, output or token changed.
-- [ ] The set of multi-surface groups changes only by those four; all other
+- [x] The set of multi-surface groups changes only by those four; all other
       groups keep their surface set.
-- [ ] `make gates` green (`validate-icons` PASS); icon tests cover the surface
+- [x] `make gates` green (`validate-icons` PASS); icon tests cover the surface
       sets.
-- [ ] Release: CHANGELOG + catalog tag, annotated MINOR tag (`v1.2.0`), master
+- [x] Release: CHANGELOG + catalog tag, annotated MINOR tag (`v1.2.0`), master
       and tag pushed, consumer pins reported and not edited.
+
+## Serves before/after
+
+| Group | Default `surface` | `serves` before | `serves` after |
+| --- | --- | --- | --- |
+| `brightness` | `wallpaper` | `[wallpaper]` (implicit) | `[wallpaper, dark-glass]` |
+| `media-controls` | `dark-glass` | `[dark-glass]` (implicit) | `[wallpaper, dark-glass]` |
+| `media-transport` | `dark-glass` | `[dark-glass]` (implicit) | `[wallpaper, dark-glass]` |
+| `media-transport-panel` | `dark-glass` | `[dark-glass]` (implicit) | `[wallpaper, dark-glass]` |
+
+No other group changed. Multi-surface set: `battery`, `power-menu`, `bluetooth`,
+`volume`, `microphone` → the same five plus these four; nothing left it.
+
+## Render evidence
+
+```text
+$ PYTHONPATH=.../icon-templates-renderer/src \
+    python3 tickets/req-150-bluetooth-surface-styles/verify-surface-styles.py --base v1.1.1
+verify-surface-styles: base=v1.1.1 surviving=132 rows, new=0 rows (), retired=0
+verify-surface-styles: badge twins verified byte-identical: 2/2
+verify-surface-styles: PASS -- every surviving row renders the same bytes as at the base ref and both badge rows are the panel's own drawing
+exit 0
+```
+
+The harness renders each row with the pinned itr substitution/resolution
+services; `serves` is not a render input, so the 132 rows are unchanged. The
+only consumer-visible change is `iconArtifactName` deriving
+`<stem>@<surface>.svg` for the four now-multi-surface groups
+(`ags-platform/ports/icon-source.ts:230-242`).
+
+## Gates
+
+```text
+$ make gates
+validate-icons: ... groups=23 variants=132 ... PASS
+validate-content: PASS   validate-templates: PASS   validate-configs: PASS
+validate-desktop: PASS   validate-skins: PASS
+lint: compileall ... ok   lint: shellcheck -> clean
+hermetic: PASS -- the corpus validates with no HOME, no XDG state and a foreign cwd
+exit 0
+```
+
+```text
+$ .venv/bin/pytest icons/tests -q
+5 passed in 0.19s
+exit 0
+```
+
+## Release
+
+**MINOR** (additive `serves` entries; no path, row, template, token or
+`schema_major` change — `schema_major` stays 2), so the tag is **v1.2.0**
+(base `v1.1.1`), annotated on the close commit. `v1.1.1` is not moved.
+
+Consumer pins this correction needs (reported, not edited):
+
+| File | Key | Live | Needed |
+| --- | --- | --- | --- |
+| `dotfiles/provisioning/assets.yaml` | `assets.tag` | `v1.0.0` | `v1.2.0` |
+| `dotfiles/provisioning/assets.yaml` | 4 checkout `source` paths (`content/wallpapers/wallpapers.tar.gz`, `icons/templates/`, `icons/mappings/`, `skins/`) | `/assets/v1.0.0/…` | `/assets/v1.2.0/…` |
+| `dotfiles/provisioning/program-tuple.yaml` | `dotfiles-assets` | `v1.0.0` | `v1.2.0` |
+
+Deviations: none.
