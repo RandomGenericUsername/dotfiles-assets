@@ -37,6 +37,37 @@ def test_media_controls_carry_active_and_shape_states() -> None:
     assert 'fill-opacity' not in (TEMPLATES / variants["shuffle-active"]["template"]).read_text()
 
 
+def test_serves_matches_every_paint_site() -> None:
+    # REQ-151: a group must declare every layer it is painted on, or the
+    # surface-aware chain treats the glyph as a wrong-surface blank.
+    # `brightness` is drawn by the dark-glass settings slider; the three media
+    # groups are painted by both the dark-glass panel/tray and the wallpaper
+    # media strip. Defaults stay where they were.
+    assert _group("brightness")["surface"] == "wallpaper"
+    assert _group("brightness")["serves"] == ["wallpaper", "dark-glass"]
+    for name in ("media-controls", "media-transport", "media-transport-panel"):
+        assert _group(name)["surface"] == "dark-glass"
+        assert _group(name)["serves"] == ["wallpaper", "dark-glass"]
+
+    # No other group was widened: these are the only multi-surface groups.
+    multi_surface = {
+        name
+        for name, group in MANIFEST.items()
+        if len(group.get("serves", [group["surface"]])) > 1
+    }
+    assert multi_surface == {
+        "battery",
+        "power-menu",
+        "bluetooth",
+        "volume",
+        "microphone",
+        "brightness",
+        "media-controls",
+        "media-transport",
+        "media-transport-panel",
+    }
+
+
 def test_settings_gear_is_one_template_for_bar_and_panel() -> None:
     settings = _variants("settings")["default"]
     panel = _variants("settings-panel")["settings"]

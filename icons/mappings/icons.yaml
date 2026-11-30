@@ -740,6 +740,12 @@ settings-panel:
 
 brightness:
   surface: wallpaper
+  # The group's only call site is the dark-glass settings panel (the slider's
+  # leading glyph). `wallpaper` stays the default so the declared surface and
+  # its `on_backdrop` ink do not move; the panel takes its ink at render time.
+  serves:
+    - wallpaper
+    - dark-glass
   color_mappings:
     COLOR_FOREGROUND: on_backdrop
   variants:
@@ -831,6 +837,11 @@ microphone:
 # `generic` then to the device glyph.
 media-controls:
   surface: dark-glass
+  # The panel and the bar's media strip paint the same transport row; the strip
+  # sits over the wallpaper, so the group serves that surface too.
+  serves:
+    - wallpaper
+    - dark-glass
   color_mappings:
     COLOR_FOREGROUND: on_surface
   variants:
@@ -897,6 +908,10 @@ app-icons:
 # so the ink is the panel ink (`on_surface`), and `surface: dark-glass` says so.
 media-transport:
   surface: dark-glass
+  # Panel, tray dropdown and the bar's wallpaper strip all draw this row.
+  serves:
+    - wallpaper
+    - dark-glass
   color_mappings:
     COLOR_FOREGROUND: on_surface
   variants:
@@ -924,6 +939,11 @@ media-transport:
 # on-action ink the glyph sits on (`on_primary`).
 media-transport-panel:
   surface: dark-glass
+  # The filled play button is drawn in the panel, the tray dropdown and the
+  # bar's wallpaper strip alike; the container travels with the art.
+  serves:
+    - wallpaper
+    - dark-glass
   color_mappings:
     COLOR_BACKGROUND: primary
     COLOR_FOREGROUND: on_primary
