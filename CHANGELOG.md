@@ -1,3 +1,43 @@
+## 1.2.1 — restore the v0.22.3–v0.22.6 skins rules lost at v0.23.0
+
+- **The `surface.overlay` rework was branched before `v0.22.3`–`v0.22.6`.** Tag
+  `v0.23.0` (`391fd9e`) descends from the `v0.22.2` merge, not from `v0.22.6`:
+  `git merge-base --is-ancestor v0.22.6 v1.2.0` exits 1. Six commits
+  (`02f6371` look-frame radius, `7ac2b49` clipboard paint, `0848b27` +
+  `f6b9a0b` Wi-Fi, `d2f4a50` + `18d5f1c` Bluetooth) never reached the
+  `v0.23.0`/`v1.0.0`–`v1.2.0` line.
+- **The host regression was the removed popover rules.** The previous host
+  generation (`generations/01cbe6f…/appearance/ags.css`) expanded 36
+  `border-radius: 0px`; the `v1.2.0` generation had 23. The 13 missing
+  declarations are exactly `.wifi-surface`, `.wifi-settings-surface`,
+  `.wifi-row`, `.wifi-row-action`, `.wifi-pw-field`, `.wifi-btn.cancel`,
+  `.wifi-btn.join`, `.wifi-run-btn`/`.wifi-run-now`/`.wifi-empty-action`,
+  `.bt-surface`, `.bt-card`, `.bt-row`, `.bt-pill` and `.bt-foot-icon`; the
+  missing `border-radius: 2px` is `.bt-badge`. Components fell back to GTK's
+  default rounding even though the skin declares 0.
+- **Restored byte-for-byte from `v0.22.6`:** the REQ-007 Wi-Fi popover, the
+  REQ-009 Bluetooth popover (`skins/templates/ags.gtk.css.j2`) and the
+  REQ-042 `surface.panel` clipboard paint
+  (`skins/templates/ags-clipboard.gtk.css.j2`). The clipboard is back in
+  `BOUNDARY_TARGETS` with its boundary/coverage tests.
+- **Wallpaper selector:** `.ws-look-frame` takes `surface.control.radius`
+  again (REL-041). The additive `surface.overlay` control bar and the in-page
+  settings panel from `v0.23.0` stay; only the lost rule returns.
+- **Expanded `terminal-host` `ags.css` is byte-identical to the previous
+  generation's skin section** (palette prefix aside): 36
+  `border-radius: 0px`, 5 `border-radius: 2px`, 1 `border-radius: 8px`.
+  `ags-btop-studio`, `ags-capture`, `ags-clipboard`, `ags-icme`,
+  `ags-notifications`, `gtk3`, `gtk4` and `wlogout` are byte-identical too.
+  The wallpaper sheet differs only by the intentional `surface.overlay`
+  control-bar role/comment and panel-background settings change.
+- **Regression coverage:** `test_ags_expands_the_terminal_host_rectangle_set`
+  pins the 36/5/1 set and the Wi-Fi/Bluetooth selectors;
+  `test_wallpaper_selector_look_frame_uses_control_radius` pins REL-041; the
+  REQ-042 clipboard tests pin panel/card/control/pill geometry.
+- **PATCH, no path or contract change.** `schema_major` stays `2`; contracts
+  stay `v0.14.0`; no manifest, token, target or artifact path moved. `v1.2.0`
+  stays published and is never moved.
+
 ## 1.2.0 — declare every surface the brightness and media groups paint on
 
 - **`brightness` serves `[wallpaper, dark-glass]`.** Its only call site is the
