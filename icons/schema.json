@@ -95,14 +95,14 @@
             "name": "example-default",
             "state": "example",
             "style": "default",
-            "template": "example-group/default/icon.svg",
+            "template": "example-group/example-default/default/icon.svg",
             "output": "example-default.svg"
           },
           {
             "name": "example-bold",
             "state": "example",
             "style": "bold",
-            "template": "example-group/bold/icon.svg",
+            "template": "example-group/example-bold/bold/icon.svg",
             "output": "example-bold.svg",
             "color_mappings": {
               "OPACITY_STEP_1": "0.5"
