@@ -66,7 +66,14 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      `vocabulary.json`: an exact, shrink-only list of pins a role migration has not
      converted yet. An entry that no longer matches a live pin fails.
 
-  8. SCHEMA AND CHECKER MOVE TOGETHER. This validator implements `schema_major 2`
+  8. THE WLOGOUT STYLESHEET AND THE GROUP MAP AGREE. `templates/wlogout/style.css.tpl`
+     addresses rendered artifacts by file name (`current/icons/<name>.svg`). Those
+     names must be exactly the `wlogout` group's variant `output` values in both
+     directions, and the group must be single-surface: a second `serves` entry
+     makes the runtime write `<stem>@<surface>.svg`, which would blank every
+     button with no other gate noticing.
+
+  9. SCHEMA AND CHECKER MOVE TOGETHER. This validator implements `schema_major 2`
      and asserts the contract file says 2 (and repeats the same token patterns).
      Raising the version without teaching the checker is the failure this rule
      exists to prevent.
@@ -133,6 +140,13 @@ VARIANT_KEYS = {
     "color_mappings",
 }
 BAR_KEYS = {"widget", "icon_size", "states"}
+
+# The wlogout stylesheet names rendered artifacts directly. Those names are a
+# hard contract with the `wlogout` group, but nothing in the group map or the
+# template class can see across the boundary on its own.
+WLOGOUT_GROUP = "wlogout"
+WLOGOUT_STYLESHEET = "templates/wlogout/style.css.tpl"
+WLOGOUT_ARTIFACT = re.compile(r"current/icons/([A-Za-z0-9][A-Za-z0-9._-]*\.svg)")
 
 TOKEN = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 STRICT_TOKEN = re.compile(r"\{\{((?:COLOR|OPACITY)_[A-Z0-9_]+)\}\}")
@@ -633,6 +647,83 @@ def _check_token_map(
         )
         declared[name] = raw
     return declared
+
+
+def check_wlogout_artifacts(
+    root: Path, data: dict, errors: list[str]
+) -> int:
+    """Cross-check the wlogout stylesheet's icon URLs against its group.
+
+    The stylesheet reads `current/icons/<name>.svg`; the runtime writes the
+    `output` stem for a single-surface group and `<stem>@<surface>.svg` for a
+    multi-surface one. Nothing in the mapping or the template class sees both
+    sides, so a renamed/removed variant or a new `serves` entry blanks every
+    wlogout button with no failure. This is that bridge.
+    """
+    stylesheet = root / WLOGOUT_STYLESHEET
+    if not stylesheet.is_file():
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: missing -- the wlogout buttons address their "
+            f"icons by artifact name, so the gate needs the stylesheet to check them"
+        )
+        return 0
+    group = data.get(WLOGOUT_GROUP)
+    if not isinstance(group, dict):
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: references icons but the group map has no "
+            f"`{WLOGOUT_GROUP}` group -- the buttons would resolve nothing"
+        )
+        return 0
+
+    variants = group.get("variants")
+    outputs: set[str] = set()
+    if isinstance(variants, list):
+        for index, variant in enumerate(variants):
+            if not isinstance(variant, dict):
+                continue
+            output = variant.get("output")
+            if not isinstance(output, str) or not output:
+                errors.append(
+                    f"{WLOGOUT_STYLESHEET}: `{WLOGOUT_GROUP}` variant #{index} has no "
+                    f"`output`; the stylesheet can only address a rendered artifact name"
+                )
+                continue
+            outputs.add(output)
+
+    # A multi-surface group gets `<stem>@<surface>.svg`. The stylesheet names the
+    # bare stem, so this is the exact future edit that would blank the buttons.
+    serves = group.get("serves", [group.get("surface")])
+    if not isinstance(serves, list):
+        serves = []
+    if len(serves) > 1:
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: `{WLOGOUT_GROUP}` serves {serves!r}, so the "
+            f"runtime renders `<stem>@<surface>.svg`. This stylesheet names the "
+            f"bare `<stem>.svg`; move it to the suffixed names (or keep the group "
+            f"single-surface) before adding a second surface"
+        )
+
+    references = WLOGOUT_ARTIFACT.findall(stylesheet.read_text())
+    if not references:
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: found no `current/icons/<name>.svg` reference; "
+            f"the wlogout buttons have no icon URLs to check"
+        )
+        return 0
+    referenced = set(references)
+    for name in sorted(referenced - outputs):
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: icon {name!r} is not the `output` of a "
+            f"`{WLOGOUT_GROUP}` variant ({sorted(outputs)!r}) -- a renamed/removed "
+            f"variant would blank this button"
+        )
+    for name in sorted(outputs - referenced):
+        errors.append(
+            f"{WLOGOUT_STYLESHEET}: `{WLOGOUT_GROUP}` variant output {name!r} is not "
+            f"referenced by the stylesheet -- adding/removing a variant must move the "
+            f"button URL with it"
+        )
+    return len(references)
 
 
 def check_mappings(
@@ -1318,6 +1409,8 @@ def check_mappings(
                 + (" ..." if len(missing_doc) > 8 else "")
             )
 
+    wlogout_refs = check_wlogout_artifacts(root, data, errors)
+
     return {
         "files": 1,
         "groups": groups_count,
@@ -1325,6 +1418,7 @@ def check_mappings(
         "svgs": len(all_svgs),
         "baseline_remaining": len(baseline),
         "roles": len(roles),
+        "wlogout_refs": wlogout_refs,
     }
 
 
@@ -1363,8 +1457,9 @@ def main() -> int:
         f"satisfies the ink contract, styles/state are consistent (unstyled groups "
         f"included), `surface_styles` names served surfaces and declared styles and has "
         f"no state holes, outputs are globally unique, unknown keys are rejected, "
-        f"`bar_mappings` has a widget and a positive icon_size, the proposal names "
-        f"every group and variant, every SVG parses"
+        f"`bar_mappings` has a widget and a positive icon_size, the wlogout "
+        f"stylesheet names exactly the wlogout group's single-surface artifacts, "
+        f"the proposal names every group and variant, every SVG parses"
     )
     return 0
 

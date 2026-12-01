@@ -75,18 +75,16 @@ help:
 validate:
 	@$(PYTHON) "$(CURDIR)/scripts/validate-catalog.py"
 
-# The icons corpus. Three separate failures are caught here, and each one is a
-# release-time failure only because this gate exists: a mapping entry whose
-# template was deleted, a placeholder no group (and not defaults.yaml) declares,
-# and an SVG that is not well-formed XML. It now also owns the role contract: every
-# mapping value must be a role in mappings/vocabulary.json, every declared surface
-# must be valid (and a wallpaper surface's ink must be on_backdrop), and the role
-# proposal must name every group and variant. The optional `surface_styles` map is
-# held only to its own shape: served surfaces as keys, declared styles as values,
-# a `styles` axis on the group, and no empty map. It is a render-time choice, so
-# any declared style is selectable on any served surface. Run it against
-# the corpus, not against a consumer's deployed copy -- the tag must be shippable
-# before it is published.
+# The icons corpus. It proves every mapping template resolves at its canonical
+# <group>/<variant>/<style>/icon.svg path, every placeholder is declared and typed,
+# every mapping value is a vocabulary role, surfaces/styles/state agree (unstyled
+# groups included), outputs are globally unique, unknown keys are rejected, and
+# every SVG parses. It also owns the cross-class wlogout bridge: the stylesheet's
+# `current/icons/<name>.svg` references must equal the wlogout group's variant
+# outputs in both directions, and that group must stay single-surface (a second
+# `serves` entry would rename the artifacts to `<stem>@<surface>.svg`). Run it
+# against the corpus, not against a consumer's deployed copy -- the tag must be
+# shippable before it is published.
 validate-icons:
 	@$(PYTHON) "$(CURDIR)/scripts/validate-icons.py"
 

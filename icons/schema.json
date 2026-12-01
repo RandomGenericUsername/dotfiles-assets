@@ -2,7 +2,7 @@
   "$comment": "The icons contract. This file is data, not a JSON Schema meta-schema: it states the shape the consumer relies on and the token/value rules, so a mapping entry and a template can be checked against a written contract instead of against a renderer's behaviour. `schema_major` is the consumer-compatibility version (spine AD-12) and moves independently of the repo tag; raising it requires a MAJOR tag, and the validator that implements a version is bumped in the same commit as this file.",
   "schema_major": 2,
   "contract": "icons",
-  "status": "populated (schema_major 2, v1.4.0)",
+  "status": "populated (schema_major 2, v1.4.1)",
   "paths": {
     "templates_root": "icons/templates",
     "mappings_root": "icons/mappings",
@@ -160,6 +160,7 @@
       "state-key <-> variant-state agreement holds for UNSTYLED groups too: a table-addressed row's effective `state` (explicit `state:`, else its name) equals the key, and every row that declares `state:` is addressable; rows with no `state:` are outside the table vocabulary",
       "a variant pin that resolves to the same value it already inherits is dead data and fails (pins are tints, not restatements)",
       "`mappings/ROLE-MIGRATION.md` names every group and variant in `icons.yaml` (the reviewed proposal cannot silently miss new art)",
+      "`templates/wlogout/style.css.tpl` references exactly the `wlogout` group's variant `output` files (in both directions), and the `wlogout` group is single-surface so those artifact names carry no `@surface` suffix",
       "every SVG under `icons/templates/` parses as XML",
       "every `variant.name` is unique within its group",
       "every `output` is a bare file name and is unique within its group and across the whole map",

@@ -172,8 +172,12 @@ its inherited value, when an SVG is not well-formed XML, when an `output` is not
 bare file name or is not unique within the group / across the map, when a group,
 variant or `bar_mappings` entry carries an unknown key, when `bar_mappings.widget`
 is not a non-empty string or `icon_size` is not a positive integer, or when a second
-group-map file appears beside `icons.yaml`. It also fails when a group or variant in
-`icons.yaml` is missing from `ROLE-MIGRATION.md`. It reports (without failing) an
+group-map file appears beside `icons.yaml`. It also fails when the `wlogout`
+stylesheet does not name exactly the `wlogout` group's variant `output` files in
+both directions, or when that group stops being single-surface (the stylesheet
+names bare `<stem>.svg`, while a multi-surface group renders
+`<stem>@<surface>.svg`). It also fails when a group or variant in `icons.yaml` is
+missing from `ROLE-MIGRATION.md`. It reports (without failing) an
 unused declared token, an unreferenced template, a `(state, style)` cell the corpus
 does not draw, and a served surface `surface_styles` does not mention (it resolves
 to `styles[0]`).

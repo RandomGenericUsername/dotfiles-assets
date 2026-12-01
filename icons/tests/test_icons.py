@@ -324,9 +324,32 @@ def _write_corpus(root: Path, groups: dict) -> None:
     (mappings / "ROLE-MIGRATION.md").write_text("\n".join(proposal) + "\n")
 
 
+def _with_wlogout(groups: dict) -> dict:
+    """Add a minimal valid wlogout group unless the test supplies its own."""
+    if "wlogout" in groups:
+        return groups
+    groups = deepcopy(groups)
+    groups["wlogout"] = {
+        "surface": "wallpaper",
+        "color_mappings": {"COLOR_FOREGROUND": "on_backdrop"},
+        "variants": [
+            {
+                "name": "lock",
+                "template": "wlogout/lock/default/icon.svg",
+                "output": "lock.svg",
+            }
+        ],
+    }
+    return groups
+
+
 def _run_gate(tmp_path: Path, monkeypatch, groups: dict):
     root = tmp_path
+    groups = _with_wlogout(groups)
     _write_corpus(root, groups)
+    _write_wlogout_stylesheet(
+        root, [variant["output"] for variant in groups["wlogout"]["variants"]]
+    )
     monkeypatch.setattr(
         validate_icons,
         "parse_yaml_subset",
@@ -524,6 +547,68 @@ def test_gate_notes_an_orphan_template_without_failing(tmp_path, monkeypatch) ->
     errors, notes = _run_gate(tmp_path, monkeypatch, groups)
     assert errors == []
     assert any("referenced by no variant" in note for note in notes), notes
+
+
+# --------------------------------------------------------------------------- #
+# The wlogout stylesheet <-> group artifact contract
+# --------------------------------------------------------------------------- #
+
+
+def _write_wlogout_stylesheet(root: Path, names: list[str]) -> None:
+    stylesheet = root / "templates" / "wlogout" / "style.css.tpl"
+    stylesheet.parent.mkdir(parents=True)
+    rules = "\n".join(
+        f'#{name.removesuffix(".svg")} {{ background-image: '
+        f'image(url("{{{{STATE_ROOT}}}}/dotfiles/current/icons/{name}")); }}'
+        for name in names
+    )
+    stylesheet.write_text(rules + "\n")
+
+
+def _wlogout_errors(root: Path, group: dict) -> list[str]:
+    errors: list[str] = []
+    validate_icons.check_wlogout_artifacts(
+        root, {"wlogout": deepcopy(group)}, errors
+    )
+    return errors
+
+
+def test_wlogout_stylesheet_matches_the_group_artifacts() -> None:
+    errors: list[str] = []
+    references = validate_icons.check_wlogout_artifacts(ROOT, MANIFEST, errors)
+    assert errors == []
+    assert references == len(_group("wlogout")["variants"])
+    assert len(_group("wlogout").get("serves", [_group("wlogout")["surface"]])) == 1
+
+
+def test_wlogout_gate_rejects_a_referenced_name_that_is_not_an_output(
+    tmp_path,
+) -> None:
+    group = _group("wlogout")
+    names = [variant["output"] for variant in group["variants"]] + ["ghost.svg"]
+    _write_wlogout_stylesheet(tmp_path, names)
+    errors = _wlogout_errors(tmp_path, group)
+    assert any("'ghost.svg' is not the `output` of a `wlogout` variant" in e for e in errors), errors
+
+
+def test_wlogout_gate_rejects_an_unreferenced_variant(tmp_path) -> None:
+    group = _group("wlogout")
+    names = [
+        variant["output"] for variant in group["variants"] if variant["name"] != "lock"
+    ]
+    _write_wlogout_stylesheet(tmp_path, names)
+    errors = _wlogout_errors(tmp_path, group)
+    assert any("output 'lock.svg' is not referenced by the stylesheet" in e for e in errors), errors
+
+
+def test_wlogout_gate_rejects_a_multi_surface_group(tmp_path) -> None:
+    group = deepcopy(_group("wlogout"))
+    group["serves"] = ["wallpaper", "dark-glass"]
+    _write_wlogout_stylesheet(
+        tmp_path, [variant["output"] for variant in group["variants"]]
+    )
+    errors = _wlogout_errors(tmp_path, group)
+    assert any("move it to the suffixed names" in e for e in errors), errors
 
 
 # --------------------------------------------------------------------------- #

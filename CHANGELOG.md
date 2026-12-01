@@ -1,3 +1,19 @@
+## 1.4.1 — wlogout's icon filenames are now a gated contract
+
+- **`templates/wlogout/style.css.tpl` and the `wlogout` icon group are checked
+  together.** The stylesheet addresses six rendered artifacts by name
+  (`current/icons/{lock,logout,suspend,hibernate,shutdown,reboot}.svg`). Nothing
+  tied those names to `icons/mappings/icons.yaml`, so a renamed/removed variant
+  blanked a button silently, and a second `serves` surface would make the runtime
+  write `<stem>@<surface>.svg` while the stylesheet kept the bare stem.
+- **`validate-icons` now fails** when a referenced name is not a `wlogout`
+  variant `output`, when a `wlogout` variant `output` is not referenced, or when
+  the group becomes multi-surface (the message says to move the stylesheet to the
+  suffixed names). New fixtures in `icons/tests/test_icons.py` cover all three
+  negatives; the current corpus pair is the positive case.
+- **PATCH, no path or contract break.** No template, mapping row or rendered
+  artifact moved; `schema_major` stays `2`.
+
 ## 1.4.0 — one canonical icon-template hierarchy, and a gate that makes it real
 
 - **Every template moved to `<group>/<variant>/<style>/icon.svg`.** The corpus was
