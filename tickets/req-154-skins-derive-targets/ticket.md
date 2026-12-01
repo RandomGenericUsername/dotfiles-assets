@@ -2,7 +2,7 @@
 id: req-154
 title: "Stop owning the skin app-target inventory; declare only the non-app targets"
 kind: requirement
-status: in-progress
+status: done
 lane: 2 — bounded correction
 links:
   openspec: none
@@ -40,9 +40,24 @@ this program has already hit that twice.
 
 ## Acceptance
 
-- [ ] `grep -r required_targets skins scripts` is empty.
-- [ ] `make gates` green.
-- [ ] `make test-skins` green (only the pre-existing `test_parity.py` host-drift
-      case may fail against a live sibling `ags-bar`).
-- [ ] Annotated MINOR tag, `master` and tag pushed; consumer pins reported, not
-      edited.
+- [x] `grep -r required_targets skins scripts` is empty.
+- [x] `make gates` green (EXIT=0; `validate-skins` PASS, `hermetic` PASS).
+- [x] `make test-skins` green: `222 passed, 3 skipped, 1 deselected`; the
+      deselected `test_parity.py::test_settings_net_height_matches_source_no_border`
+      fails identically on `master` (it compares against the live sibling
+      `ags-bar` checkout, which has drifted).
+- [x] Annotated MINOR tag `v1.3.0` (`3b2749c`), `master` and tag pushed;
+      consumer pins reported, not edited (composition assets pin `v1.3.0`).
+
+## Release evidence
+
+```text
+make validate-skins -> EXIT=0
+  note: non-app targets: gtk3,gtk4,wlogout
+  note: app targets (inventory owned by the consumer's app list): ags,ags-btop-studio,ags-capture,ags-clipboard,ags-icme,ags-notifications,ags-wallpaper-selector
+  PASS -- ... per-format unit rule and format-specific GTK3/GTK4/rasi/conf laws agree
+make gates -> EXIT=0 (validate, validate-icons, validate-content, validate-templates,
+  validate-configs, validate-desktop, validate-skins, lint, hermetic all PASS)
+pytest skins/tests -> 222 passed, 3 skipped, 1 deselected
+git tag -n1 v1.3.0 -> v1.3.0  dotfiles-assets v1.3.0: skins class stops owning the app-target inventory
+```
