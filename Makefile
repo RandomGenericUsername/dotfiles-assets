@@ -11,7 +11,10 @@
 # with empty HOME/XDG_*, so a validator that only works from its own directory, or
 # that reads a provisioned corpus off the host, cannot pass.
 #
-# Fresh clone (no virtualenv, no network beyond the clone itself):
+# Fresh clone (no virtualenv, no network beyond the clone itself): every validator,
+# `lint` and `hermetic` are stdlib/shell only. `test-icons` is the one gate that needs
+# the declared pytest dev dependency (CI installs it; locally pass PYTEST=<venv python>).
+#
 #   make help            this list
 #   make validate        catalog <-> class dirs, schema JSON, AD-11 absence check
 #   make validate-icons  every mapping template resolves, placeholders declared, SVGs parse
@@ -20,9 +23,10 @@
 #   make validate-configs  deployment-fixed configs, one reviewed render token, wlogout Logout = uwsm stop, no mutable/rendered files
 #   make validate-desktop  every .desktop parses, Exec/TryExec name declared binaries, scripts shellcheck-clean
 #   make validate-skins  vendored v0.12.0 schemas + v2 manifests (required window role) + both modes/tokens.json + GTK3/GTK4/rasi/conf format gates
+#   make test-icons      pytest fixture suite for the icons class (dev dependency)
 #   make test-skins      pytest fixtures for the skins class (dev dependency)
 #   make lint            shellcheck over desktop/scripts/** + compileall scripts/
-#   make gates           validate + validate-icons + validate-content + validate-templates + validate-configs + validate-desktop + validate-skins + lint + hermetic
+#   make gates           validate + validate-icons + test-icons + validate-content + validate-templates + validate-configs + validate-desktop + validate-skins + lint + hermetic
 #   make gates-ci        the same gate set, reproducible without a workflow runner
 #   make hermetic        the same checks with empty HOME/XDG_* and a foreign cwd
 #
@@ -37,19 +41,20 @@ PYTEST ?= $(PYTHON) -m pytest
 
 # The developer gate set. `gates` runs ALL of it: a gate that is not run here is a
 # gate nobody runs.
-GATES := validate validate-icons validate-content validate-templates validate-configs validate-desktop validate-skins lint hermetic
+GATES := validate validate-icons test-icons validate-content validate-templates validate-configs validate-desktop validate-skins lint hermetic
 
 # The env every hermetic command runs with: nothing inherited but PATH. HOME and the
 # four XDG_* dirs point into a throwaway tree this recipe creates and deletes.
 EMPTY_ENV = env -i PATH="$$PATH" HOME="$$home" XDG_DATA_HOME="$$data" \
 	XDG_CONFIG_HOME="$$config" XDG_CACHE_HOME="$$cache" XDG_STATE_HOME="$$state"
 
-.PHONY: help validate validate-icons validate-content validate-templates validate-configs validate-desktop validate-skins test-skins lint gates gates-ci ci-gates-parity hermetic
+.PHONY: help validate validate-icons test-icons validate-content validate-templates validate-configs validate-desktop validate-skins test-skins lint gates gates-ci ci-gates-parity hermetic
 
 help:
 	@printf '%s\n' \
 	  'validate          catalog <-> class dirs, schema JSON well-formedness, AD-11 absence check' \
 	  'validate-icons    mapping templates resolve, tokens declared, mapping values are declared roles, surfaces valid, every SVG parses' \
+	  'test-icons        pytest fixtures for the icons class (canonical paths + the gate negative fixtures)' \
 	  'validate-content  tarball has a top-level default.png, every *.theme is non-empty' \
 	  'validate-templates  every *.j2/*.tpl has a vars schema that equals its body; no default() on required' \
 	  'validate-configs  deployment-fixed configs; one reviewed render token; wlogout Logout = uwsm stop; rofi appearance imported last; no mutable/rendered files' \
@@ -57,7 +62,7 @@ help:
 	  'validate-skins    vendored v0.12.0 schemas + v2 window/panel manifests + dark/light tokens.json + GTK3/GTK4 CSS targets + rofi rasi and kitty conf artifacts + palette.v1 roles' \
 	  'test-skins        pytest fixtures for the skins class (dev dependency)' \
 	  'lint              shellcheck desktop/scripts/** + compileall scripts/' \
-	  'gates             validate + validate-icons + validate-content + validate-templates + validate-configs + validate-desktop + validate-skins + lint + hermetic' \
+	  'gates             validate + validate-icons + test-icons + validate-content + validate-templates + validate-configs + validate-desktop + validate-skins + lint + hermetic' \
 	  'gates-ci          the same gate set, reproducible without a workflow runner' \
 	  'ci-gates-parity   workflow job set == GATES + declared CI-only jobs, both directions' \
 	  'hermetic          the same checks with empty HOME/XDG_* from a foreign cwd' \
@@ -84,6 +89,14 @@ validate:
 # before it is published.
 validate-icons:
 	@$(PYTHON) "$(CURDIR)/scripts/validate-icons.py"
+
+# The icons fixture suite. It is a member of GATES: the canonical-path proof and
+# the gate's negative fixtures are release checks, not a developer convenience.
+# `validate-icons` stays stdlib-only, so a checkout without pytest still runs the
+# class validator; this target is the one that needs the dev dependency.
+test-icons:
+	@PYTHONPYCACHEPREFIX="$${TMPDIR:-/tmp}/dotfiles-assets-pycache" \
+	  $(PYTEST) "$(CURDIR)/icons/tests" -q -p no:cacheprovider
 
 # The content corpus. The tarball's top-level default.png is asserted at deploy
 # time by the installer, but by then the tag is published; this asserts it before
@@ -218,6 +231,7 @@ hermetic:
 	echo "hermetic: cwd=$$cwd HOME=$$home XDG_DATA_HOME=$$data (empty, foreign)"; \
 	$(EMPTY_ENV) $(PYTHON) "$$root/scripts/validate-catalog.py"; \
 	$(EMPTY_ENV) $(PYTHON) "$$root/scripts/validate-icons.py"; \
+	$(EMPTY_ENV) PYTHONPYCACHEPREFIX="$$tmp/pycache" $(PYTEST) "$$root/icons/tests" -q -p no:cacheprovider; \
 	$(EMPTY_ENV) $(PYTHON) "$$root/scripts/validate-content.py"; \
 	$(EMPTY_ENV) $(PYTHON) "$$root/scripts/validate-templates.py"; \
 	$(EMPTY_ENV) $(PYTHON) "$$root/scripts/validate-configs.py"; \

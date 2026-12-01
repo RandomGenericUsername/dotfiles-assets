@@ -8,7 +8,7 @@ created this repository.
 **Workspace.** The corpus is developed beside its consumers under `~/Development/dotfiles/`. The
 canonical ownership/pin map is
 [`../dotfiles-v3/docs/WORKSPACE.md`](../dotfiles-v3/docs/WORKSPACE.md). This repo's release tag is
-`v1.3.0`; the composition's pin is bumped in its own commit after this repository's gates are green.
+`v1.4.0`; the composition's pin is bumped in its own commit after this repository's gates are green.
 
 ```text
 icons/       templates/  (one directory per icon group)      mappings/  (group -> color, + defaults)
@@ -23,8 +23,9 @@ skins/       v2 Appearance manifests + CSS targets (<configDir>.gtk.css.j2) + no
 says what the corpus *is*; it deliberately names no destination and no path outside this
 repository — that map belongs to whoever deploys the corpus.
 
-**Status: all six classes are populated.** `icons/` holds 106 SVG templates in 13 template
-directories plus one group map and its vocabulary; `content/` holds the unmodified wallpaper archive
+**Status: all six classes are populated.** `icons/` holds 132 SVG templates in 23 group
+directories (one row-owned canonical `<group>/<variant>/<style>/icon.svg` per mapping row) plus one
+group map and its vocabulary; `content/` holds the unmodified wallpaper archive
 and the authored btop-theme class (empty today); `configs/` holds 25 deployment-fixed config files in
 six tool directories — the compositor, editor, prompt and wlogout layout (one file,
 `hyprland.lua`, carries a single host path the consumer renders; the rest are literal);

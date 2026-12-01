@@ -1,3 +1,43 @@
+## 1.4.0 — one canonical icon-template hierarchy, and a gate that makes it real
+
+- **Every template moved to `<group>/<variant>/<style>/icon.svg`.** The corpus was
+  106 drawings over 132 rows, with 16 template paths shared by two or more rows
+  (within-group tint twins, the microphone/`capture-tool` re-export, the settings
+  gear, `ui/image`, the network ladders and the settings-panel clusters). The
+  shared drawings are materialized, so the tree is now **132 files for 132 rows**:
+  row count == file count, zero shared template paths, zero SVGs outside a group
+  directory. `template:` values changed only; variants, styles, pins,
+  `bar_mappings` and `serves` are untouched.
+- **`validate-icons` enforces the hierarchy and the missing shape rules.**
+  New failures: a non-canonical or cross-group template path, an SVG outside a
+  group directory, a duplicate `output` within a group or across the map,
+  `bar_mappings.widget` that is not a non-empty string, a non-positive
+  `icon_size`, a non-string state key, unknown keys at group/variant/
+  `bar_mappings` level, a styled row with no explicit `style`, a selected
+  `surface_styles` style with a state hole, and state-key/variant-state
+  disagreement on unstyled groups. Unused declared tokens and orphan templates
+  stay notes, not failures.
+- **Unstyled state agreement is explicit data.** The rows the bar table addresses
+  now declare `state:` (`battery-0` → `discharging-0`, `medium` → `volume-medium`,
+  `mic-on` → `microphone-mic-on`, ...), so the table key and the row draw the same
+  state. Rows outside the table (capture-tool actions, power-menu's modern
+  variants) declare none and are exempt by construction.
+- **Counts stop being retyped.** `catalog.yaml` has machine-readable
+  `derived_counts` (23 group dirs / 132 SVGs / 132 rows) that
+  `validate-catalog.py` derives from `icons.yaml` and the tree; the icon tests
+  derive the same numbers instead of asserting 106/132/13. The README, schema,
+  ROLE-MIGRATION and catalog prose are corrected (v1.1.0 → v1.4.0, 142 → 132
+  rows, 23 groups, one variant-level `surface`).
+- **`make gates` runs the icon suite.** New `test-icons` target, wired into
+  `GATES` and `hermetic`; CI installs the declared pytest dev dependency for the
+  `test-icons` and `hermetic` jobs.
+- **The skins parity test is deterministic.** The `.settings-net` source check no
+  longer reads a live sibling `ags-bar` checkout (it moved the row into its shared
+  kit and failed this repo for another repo's release); it reads the reviewed
+  excerpt pinned at `skins/tests/fixtures/parity/settings-net-source.css`.
+- **MINOR, no contract break.** `schema_major` stays `2`; every row's `template`
+  string moved, which is a path change consumers read directly.
+
 ## 1.3.0 — the skins class stops owning the app-target inventory
 
 - **The ten-name CSS target list is gone.** `skins/schema.json`

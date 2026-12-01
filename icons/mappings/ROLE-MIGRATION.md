@@ -31,9 +31,9 @@ semantic role and one surface class for every placeholder in
 `icons/mappings/icons.yaml`, plus the role vocabulary (`vocabulary.json`) and the
 validator that holds Phase B to it.
 
-Scope of the proposal: **22 groups, 136 variants** — 28 group-level token rows,
-38 variant-level override rows, 4 `defaults.yaml` rows, covering **232 placeholder
-occurrences across the 136 variants** (the complete inventory is the last table).
+Scope of the proposal: **23 groups, 132 variants** — 28 group-level token rows,
+38 variant-level override rows, 4 `defaults.yaml` rows, covering every placeholder
+occurrence across the 132 variants (the complete inventory is the last table).
 
 ## Why the current pins cannot stay
 
@@ -558,11 +558,12 @@ is now the data:
 - Re-pinned the 28 group rows and 38 variant overrides exactly as tabulated; rewrote
   `defaults.yaml` to the four role values (`on_surface`, `surface`, `secondary`,
   `primary`).
-- Declared `surface:` on all 22 groups and on the 13 variants whose layer differs
-  (`system-battery-*`, `system-*` volume, `system-mic-*` → `dark-glass`;
-  `power-menu-modern-with-background` → `solid`). The validator's wallpaper rule is
-  live: 58 variants declare `surface: wallpaper` and every `COLOR_FOREGROUND` /
-  `COLOR_JOIN` among them resolves to `on_backdrop`.
+- Declared `surface:` on all 23 groups. Exactly one variant declares its own
+  `surface:` — `power-menu-modern-with-background` → `solid`, because it paints its
+  own disc; every other row inherits its group's surface. The validator's wallpaper
+  rule is live: 60 rows resolve to the `wallpaper` surface and every *inherited*
+  `COLOR_FOREGROUND` / `COLOR_JOIN` among them resolves to `on_backdrop`
+  (row-level pins are explicit tints).
 - Emptied `phase_a_legacy_baseline`; the gate is green with zero `colorN` values in
   `icons.yaml` / `defaults.yaml`, and the shrink-only ratchet still fails an entry that
   matches no live pin.

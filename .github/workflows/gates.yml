@@ -15,9 +15,10 @@ name: gates
 # behind a combined command's exit code.
 #
 # NO EXCLUSIONS. Every gate is stock-runner capable: the validators are stdlib-only
-# Python and `git`, and `shellcheck` ships on `ubuntu-latest`. Nothing here needs a
-# desktop stack, a provisioned corpus, a container engine or network beyond the
-# checkout -- which is why `gates-ci` equals `GATES`.
+# Python and `git`, `test-icons` needs only the declared pytest dev dependency, and
+# `shellcheck` ships on `ubuntu-latest`. Nothing here needs a desktop stack, a
+# provisioned corpus, a container engine or network beyond the checkout -- which is
+# why `gates-ci` equals `GATES`.
 #
 # TRIGGER. The default branch is `master`; `push` is filtered to it so a tag push does
 # not duplicate the run for the tagged commit, and `pull_request` is unfiltered so a PR
@@ -48,6 +49,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Mapping templates resolve, {{COLOR_*}} tokens declared, every SVG parses
         run: make validate-icons
+
+  test-icons:
+    name: test-icons
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the declared pytest dev dependency
+        run: python -m pip install --disable-pip-version-check pytest pyyaml
+      - name: Canonical template ownership + the gate's negative fixtures
+        run: make test-icons
 
   validate-content:
     name: validate-content
@@ -110,6 +124,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the declared pytest dev dependency
+        run: python -m pip install --disable-pip-version-check pytest pyyaml
       - name: Same checks with empty HOME/XDG_* from a foreign cwd
         run: make hermetic
 

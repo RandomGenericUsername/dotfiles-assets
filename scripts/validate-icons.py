@@ -8,9 +8,10 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      `icons/templates/`, joined EXACTLY as the consumer joins it: relative to the
      group's template root (`templates/<template_dir>`, default `.`), not to the
      mapping file's directory. A stale entry here is otherwise discovered at render
-     time on a user's machine, never at release time. Several variants MAY share
-     one template -- that is the canonical-art collapse (one drawing, params per
-     row), not a missing file.
+     time on a user's machine, never at release time. Every row owns its file at
+     `<group>/<variant>/<style>/icon.svg`: a drawing shared by several rows is
+     materialized as byte-identical copies, so no template path is shared by two
+     rows and no SVG sits outside a group directory.
 
   2. EVERY PLACEHOLDER IS DECLARED, AND TYPED. Each token used by a template the
      mapping renders must be declared for that group: in `mappings/defaults.yaml`
@@ -30,15 +31,24 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
 
   4. THE SHAPE RULES THE CONTRACT STATES. `variants[].name` is unique inside its
      group; `output` is a bare file name (no path separators, no `..`, no
-     placeholder); a `template` may not escape the templates root. A group
-     declares its default `surface`, the surfaces it `serves`, and the `styles`
-     axis; a styled group's rows each declare a `style`, `(state, style)` is
-     unique, and `bar_mappings.states` values name live variants. `surface_styles`
-     -- the surface -> style map that lets ONE category carry several drawings
-     (the bar's rune and the panel's badge) -- is legal only on a styled group:
-     its keys are surfaces the group serves and its values are declared styles.
-     Any declared style may be selected on any served surface: the map is a
-     render-time choice, not a claim about where a style's rows sit.
+     placeholder) and is unique within its group AND across the whole map; a
+     `template` may not escape the templates root and must be the row's canonical
+     `<group>/<variant>/<style>/icon.svg`. Group/variant/`bar_mappings` entries
+     reject unknown keys. A group declares its default `surface`, the surfaces it
+     `serves`, and the `styles` axis; a styled group's rows each declare an
+     explicit `style` (missing fails), `(state, style)` is unique, and
+     `bar_mappings` carries a non-empty string `widget`, a positive integer
+     `icon_size` when present, and a `states` table whose keys are strings and
+     whose values name live variants that draw that state. `surface_styles` --
+     the surface -> style map that lets ONE category carry several drawings (the
+     bar's rune and the panel's badge) -- is legal only on a styled group: its
+     keys are surfaces the group serves and its values are declared styles; the
+     selected style must draw every state the table addresses. Any declared style
+     may be selected on any served surface: the map is a render-time choice, not
+     a claim about where a style's rows sit. State agreement also holds on
+     UNSTYLED groups: an addressed row's effective `state` (explicit `state:`,
+     else its name) equals the table key, and a row that declares `state:` must
+     be addressable. A row with no `state:` is outside the bar vocabulary.
 
   5. THE SURFACE-INK CONTRACT. For every surface a row renders on: wallpaper ink
      must be `on_backdrop`; dark-glass/solid ink must be in the on-surface family
@@ -98,6 +108,31 @@ SURFACES = ("wallpaper", "dark-glass", "solid")
 EXPECTED_SCHEMA_MAJOR = 2
 INK_TOKENS = ("COLOR_FOREGROUND", "COLOR_JOIN")
 ROLE_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
+
+# The keys each mapping level understands. A key outside this set is rejected
+# rather than ignored: an ignored key is a rule a future edit believes it set.
+GROUP_KEYS = {
+    "surface",
+    "serves",
+    "styles",
+    "surface_styles",
+    "color_mappings",
+    "variants",
+    "bar_mappings",
+    "template_dir",
+    "output_dir",
+    "unsafe",
+}
+VARIANT_KEYS = {
+    "name",
+    "state",
+    "style",
+    "template",
+    "output",
+    "surface",
+    "color_mappings",
+}
+BAR_KEYS = {"widget", "icon_size", "states"}
 
 TOKEN = re.compile(r"\{\{\s*([^{}]*?)\s*\}\}")
 STRICT_TOKEN = re.compile(r"\{\{((?:COLOR|OPACITY)_[A-Z0-9_]+)\}\}")
@@ -663,6 +698,7 @@ def check_mappings(
     # stricter, consumer-accurate one).
     globally_declared: set[str] = set(defaults)
     referenced_paths: set[Path] = set()
+    global_outputs: dict[str, str] = {}
     groups_count = variants_count = 0
     wallpaper_checked = 0
     surface_checked = 0
@@ -674,6 +710,12 @@ def check_mappings(
             errors.append(f"{rel}: group {group_name!r} must be a mapping")
             continue
         groups_count += 1
+        unknown_group_keys = sorted(str(k) for k in entry if str(k) not in GROUP_KEYS)
+        if unknown_group_keys:
+            errors.append(
+                f"{rel}:{group_name}: unknown key(s) {unknown_group_keys}; a group "
+                f"entry understands exactly {sorted(GROUP_KEYS)}"
+            )
         group_surface = entry.get("surface")
         if group_surface not in SURFACES:
             errors.append(
@@ -824,14 +866,24 @@ def check_mappings(
         names: set[str] = set()
         cells: set[tuple[str, str]] = set()
         states_seen: set[str] = set()
+        explicit_states: dict[str, str] = {}
         variant_states: dict[str, str] = {}
         group_used: set[str] = set()
+        group_outputs: set[str] = set()
         for index, variant in enumerate(variants):
             where = f"{rel}:{group_name}[{index}]"
             if not isinstance(variant, dict):
                 errors.append(f"{where}: a variant must be a mapping")
                 continue
             variants_count += 1
+            unknown_variant_keys = sorted(
+                str(k) for k in variant if str(k) not in VARIANT_KEYS
+            )
+            if unknown_variant_keys:
+                errors.append(
+                    f"{where}: unknown variant key(s) {unknown_variant_keys}; a "
+                    f"variant understands exactly {sorted(VARIANT_KEYS)}"
+                )
             name = variant.get("name")
             template = variant.get("template")
             output = variant.get("output")
@@ -842,13 +894,16 @@ def check_mappings(
                 errors.append(f"{rel}:{group_name}: duplicate variant name {name!r}")
             names.add(str(name))
 
-            state = variant.get("state", name)
+            explicit_state = variant.get("state")
+            state = explicit_state if explicit_state is not None else name
             if not isinstance(state, str) or not STATE_NAME.match(state):
                 errors.append(
                     f"{where} ({name}): `state` must be a lowercase state key, got "
                     f"{state!r}"
                 )
                 state = str(name)
+            if explicit_state is not None:
+                explicit_states[str(name)] = str(state)
             style = variant.get("style")
             if styles:
                 if style is None:
@@ -951,6 +1006,23 @@ def check_mappings(
                     f"{where} ({name}): `output` must be a bare file name "
                     f"(no path separators, no `..`, no placeholder), got {output!r}"
                 )
+            if isinstance(output, str) and output:
+                if output in group_outputs:
+                    errors.append(
+                        f"{where} ({name}): `output` {output!r} is already emitted "
+                        f"by another variant in group {group_name!r}; two rows cannot "
+                        f"write the same artifact"
+                    )
+                group_outputs.add(output)
+                previous = global_outputs.get(output)
+                if previous is not None and previous != group_name:
+                    errors.append(
+                        f"{where} ({name}): `output` {output!r} is also emitted by "
+                        f"group {previous!r}; an artifact name is global, so two "
+                        f"groups writing it would clobber each other"
+                    )
+                else:
+                    global_outputs.setdefault(output, group_name)
 
             if not isinstance(template, str) or not template:
                 errors.append(f"{where} ({name}): missing `template`")
@@ -982,6 +1054,14 @@ def check_mappings(
                 continue
 
             referenced_paths.add(template_path.resolve())
+            canonical = f"{group_name}/{name}/{style}/icon.svg"
+            actual = template_path.relative_to(troot).as_posix()
+            if actual != canonical:
+                errors.append(
+                    f"{where} ({name}): `template` is {actual!r}; the canonical path "
+                    f"for this row is {canonical!r} "
+                    f"(<group>/<variant>/<style>/icon.svg)"
+                )
             text = template_path.read_text()
             used: set[str] = set()
             for match in TOKEN.finditer(text):
@@ -1029,11 +1109,34 @@ def check_mappings(
         # surface: every value must name a live variant, and a variant's declared
         # state must resolve through it.
         bar = entry.get("bar_mappings")
-        states: dict[str, object] = {}
+        states: dict[str, str] = {}
         if bar is not None:
             if not isinstance(bar, dict):
                 errors.append(f"{rel}:{group_name}: `bar_mappings` must be a mapping")
             else:
+                unknown_bar_keys = sorted(str(k) for k in bar if str(k) not in BAR_KEYS)
+                if unknown_bar_keys:
+                    errors.append(
+                        f"{rel}:{group_name}: unknown `bar_mappings` key(s) "
+                        f"{unknown_bar_keys}; bar_mappings understands exactly "
+                        f"{sorted(BAR_KEYS)}"
+                    )
+                widget = bar.get("widget")
+                if not isinstance(widget, str) or not widget.strip():
+                    errors.append(
+                        f"{rel}:{group_name}: `bar_mappings.widget` must be a "
+                        f"non-empty string naming the bar widget"
+                    )
+                icon_size = bar.get("icon_size")
+                if icon_size is not None and (
+                    isinstance(icon_size, bool)
+                    or not isinstance(icon_size, int)
+                    or icon_size <= 0
+                ):
+                    errors.append(
+                        f"{rel}:{group_name}: `bar_mappings.icon_size` must be a "
+                        f"positive integer when present, got {icon_size!r}"
+                    )
                 raw_states = bar.get("states")
                 if raw_states is not None and not isinstance(raw_states, dict):
                     errors.append(
@@ -1041,7 +1144,12 @@ def check_mappings(
                     )
                 elif isinstance(raw_states, dict):
                     for key, value in raw_states.items():
-                        key = str(key)
+                        if not isinstance(key, str) or not key:
+                            errors.append(
+                                f"{rel}:{group_name}: state key {key!r} must be a "
+                                f"non-empty string"
+                            )
+                            continue
                         if key in ("true", "false", "on", "off", "yes", "no"):
                             errors.append(
                                 f"{rel}:{group_name}: state key {key!r} is a YAML 1.1 "
@@ -1054,27 +1162,46 @@ def check_mappings(
                             )
                             continue
                         states[key] = value
-        if styles and states:
-            for name, state in variant_states.items():
-                style = next(
-                    (s for (st, s) in cells if st == state and s == default_style),
-                    default_style,
-                )
-                if state in states and states[state] != name:
-                    target = states[state]
-                    if variant_states.get(str(target)) != state:
-                        errors.append(
-                            f"{rel}:{group_name}: bar_mappings.states[{state!r}] -> "
-                            f"{target!r}, whose declared state is "
-                            f"{variant_states.get(str(target))!r}; a state must resolve "
-                            f"to a row of that state"
-                        )
-            for state in sorted(states_seen):
+
+        # State-key <-> variant-state agreement, for EVERY group (styled or not):
+        # the row a state key resolves to must declare that state. An unstyled
+        # group has no state axis of its own, so it declares `state:` on exactly
+        # the rows its table addresses (battery `battery-0` draws
+        # `discharging-0`, volume `medium` draws `volume-medium`). A row that
+        # declares a state MUST be addressable; rows with no `state:` (the
+        # capture-tool actions, power-menu's modern variants) are outside the bar
+        # state vocabulary by construction. Styled groups require `state:` on
+        # every row, so this is the same rule the style grid already enforced.
+        if states:
+            for key, target in states.items():
+                target_state = variant_states.get(target)
+                if target_state != key:
+                    errors.append(
+                        f"{rel}:{group_name}: bar_mappings.states[{key!r}] -> "
+                        f"{target!r}, whose declared state is {target_state!r}; a "
+                        f"state key must resolve to a row that draws that state"
+                    )
+            for row_name, state in sorted(explicit_states.items()):
                 if state not in states:
                     errors.append(
-                        f"{rel}:{group_name}: variants draw state {state!r} but "
-                        f"`bar_mappings.states` has no entry for it"
+                        f"{rel}:{group_name}: variant {row_name!r} declares state "
+                        f"{state!r} but `bar_mappings.states` has no entry for it"
                     )
+
+        # The style a surface selects must draw every state the table addresses:
+        # a `surface_styles` flip is legal, but it cannot point a surface at a
+        # style with a hole in its state set.
+        if states:
+            for surface in serves:
+                selected = surface_styles.get(surface, default_style)
+                holes = [state for state in sorted(states) if (state, selected) not in cells]
+                if holes:
+                    errors.append(
+                        f"{rel}:{group_name}: surface {surface!r} selects style "
+                        f"{selected!r}, which has no row for state(s) "
+                        + ", ".join(repr(state) for state in holes)
+                    )
+
         if styles:
             missing_cells = [
                 (state, style)
@@ -1094,8 +1221,16 @@ def check_mappings(
 
     # Global rule + XML well-formedness for EVERY template, referenced or not.
     all_svgs = sorted(troot.rglob("*.svg"))
+    group_names = {str(name) for name in data}
     for svg in all_svgs:
         svg_rel = svg.relative_to(root).as_posix()
+        under_templates = svg.relative_to(troot).as_posix()
+        top = under_templates.split("/", 1)[0]
+        if "/" not in under_templates or top not in group_names:
+            errors.append(
+                f"{svg_rel}: sits outside a group directory under {TEMPLATES}/; "
+                f"every template belongs to exactly one group ({sorted(group_names)})"
+            )
         try:
             ET.parse(svg)
         except ET.ParseError as exc:
@@ -1222,11 +1357,14 @@ def main() -> int:
             print(f"  - {error}")
         return 1
     print(
-        "validate-icons: PASS -- one group map (" + MANIFEST + "), every template "
-        f"resolves under {TEMPLATES}/, every COLOR_*/OPACITY_* token is declared and "
-        f"typed, every surface a row renders on satisfies the ink contract, styles/"
-        f"state are consistent, `surface_styles` names served surfaces and declared "
-        f"styles, the proposal names every group and variant, every SVG parses"
+        "validate-icons: PASS -- one group map (" + MANIFEST + "), every row owns its "
+        f"canonical <group>/<variant>/<style>/icon.svg under {TEMPLATES}/, every "
+        f"COLOR_*/OPACITY_* token is declared and typed, every surface a row renders on "
+        f"satisfies the ink contract, styles/state are consistent (unstyled groups "
+        f"included), `surface_styles` names served surfaces and declared styles and has "
+        f"no state holes, outputs are globally unique, unknown keys are rejected, "
+        f"`bar_mappings` has a widget and a positive icon_size, the proposal names "
+        f"every group and variant, every SVG parses"
     )
     return 0
 

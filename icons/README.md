@@ -4,7 +4,8 @@ This class holds the icon corpus. It is addressed by consumers as data; nothing 
 is generated and nothing here names a deployment destination (spine AD-2/AD-6).
 
 ```text
-templates/   106 SVGs in 13 template directories (the rendered artwork)
+templates/   132 SVGs, one row-owned file per mapping row, in 23 group directories
+             (canonical: <group>/<variant>/<style>/icon.svg; the rendered artwork)
 mappings/    icons.yaml (the ONE group map) + defaults.yaml (the COLOR_* vocabulary)
              + vocabulary.json (the declared roles) + ROLE-MIGRATION.md (the role proposal)
 schema.json  the contract: schema_major 2, token families, surfaces, styles,
@@ -80,11 +81,12 @@ a token. A rendered SVG is never committed here (spine AD-11).
   `style = surface_styles[surface] or styles[0]` and then looks up `(state, style)`;
   `bar_mappings.states` is untouched by it.
 - a variant row carries `name`, `state`, `style`, `template`, `output` and its own
-  token map. Several rows may name the SAME template: one canonical drawing rendered
-  with different `OPACITY_*` params, or a row re-exported from another group (as
-  `capture-tool/mic` re-exports the bar microphone art). A variant pin that restates
-  the value it already inherits is dead data and fails the gate — pins are reserved
-  for genuine tints and params.
+  token map. Every row owns its template at the canonical path
+  `<group>/<variant>/<style>/icon.svg`; a drawing shared by several rows (one
+  canonical drawing with different `OPACITY_*` params, or the same art re-exported
+  under another row) is materialized as byte-identical copies, not one path named
+  twice. A variant pin that restates the value it already inherits is dead data and
+  fails the gate — pins are reserved for genuine tints and params.
 - `output` is an explicit bare file-name stem. For a group serving more than one
   surface the runtime derives `<stem>@<surface>.svg`; that artifact-naming rule is a
   runtime concern, not a row here.
@@ -96,38 +98,40 @@ drawing:
 
 | Style | Served on | Rows | Art |
 | --- | --- | --- | --- |
-| `rune` | any served surface (default: `wallpaper`, bar) | `bluetooth-on`, `bluetooth-off` | `status-bar/bluetooth/{on,off}/default/icon.svg` |
-| `badge` | any served surface (default: `dark-glass`, panel) | `bluetooth-on-badge`, `bluetooth-off-badge` | `settings-panel/bluetooth/default/icon.svg` (the panel's real template, shared — not a copy) |
+| `rune` | any served surface (default: `wallpaper`, bar) | `bluetooth-on`, `bluetooth-off` | `bluetooth/bluetooth-on/rune/icon.svg`, `bluetooth/bluetooth-off/rune/icon.svg` |
+| `badge` | any served surface (default: `dark-glass`, panel) | `bluetooth-on-badge`, `bluetooth-off-badge` | `bluetooth/bluetooth-on-badge/badge/icon.svg`, `bluetooth/bluetooth-off-badge/badge/icon.svg` (the panel drawing materialized per row) |
 
 `surface_styles: {wallpaper: rune, dark-glass: badge}` is today's behaviour, so the
 split changed no rendered bytes; flipping an entry is what moves the bar to the
 badge or the panel to the rune. Neither style carries a row-level `surface`: both
-are selectable on every surface the group serves. The badge rows carry the panel's
-own ink as explicit pins (`primary` on, `on_surface` off) because the group pin is
-the bar's `on_backdrop`; `settings-panel` keeps its `bluetooth`/`bluetooth-off`
-rows and ink untouched.
+are selectable on every surface the group serves, and the selected style must draw
+every state the state table addresses. The badge rows carry the panel's own ink as
+explicit pins (`primary` on, `on_surface` off) because the group pin is the bar's
+`on_backdrop`; `settings-panel` keeps its `bluetooth`/`bluetooth-off` rows and ink
+untouched.
 
 ## Canonical art (REQ-149 slice 3)
 
-Measured against `icon-architecture.md` §10: 9 collapsible groups / 26 files, and
-the corpus is 123 → 106 templates.
+Measured against `icon-architecture.md` §10: 9 collapsible groups / 26 files. The
+collapse reduced 123 drawings to 106; v1.4.0 then materialized one file per row,
+so the tree is **132 files for 132 rows**.
 
 | Family | Before | After |
 | --- | --- | --- |
-| `settings-panel/signal` | 4 files, one `fill-opacity="0.5"` step each | `signal/default/icon.svg` + `OPACITY_BAR_1..4` |
-| `settings-panel/wifi-signal-*` | 4 files | `wifi-signal/default/icon.svg` + `OPACITY_ARC_1..4` |
-| `settings-panel/bluetooth-signal-*` | 4 files | `bluetooth-signal/default/icon.svg` + `OPACITY_BAR_1..4` |
-| `status-bar/network/wifi-{high,medium,low}/{default,rounded}` | 6 files | `network/wifi/{default,rounded}/icon.svg` + `OPACITY_ARC_*` |
-| `volume/{medium,max}` | 2 files | `volume/default/icon.svg` + `OPACITY_ARC_1` |
-| `ethernet-connected/{bold,rounded}` | byte-identical | one file, both rows point at it |
-| `settings-panel/settings` vs `status-bar/settings` | byte-identical | one file, both rows point at it |
-| `wallpaper-progress/picture` vs `ui/image` | byte-identical | one file, both rows point at it |
+| `settings-panel/signal` | 4 files, one `fill-opacity="0.5"` step each | one drawing + `OPACITY_BAR_1..4` |
+| `settings-panel/wifi-signal-*` | 4 files | one drawing + `OPACITY_ARC_1..4` |
+| `settings-panel/bluetooth-signal-*` | 4 files | one drawing + `OPACITY_BAR_1..4` |
+| `status-bar/network/wifi-{high,medium,low}/{default,rounded}` | 6 files | one drawing (per style) + `OPACITY_ARC_*` |
+| `volume/{medium,max}` | 2 files | one drawing + `OPACITY_ARC_1` |
+| `ethernet-connected/{bold,rounded}` | byte-identical | one drawing, two row-owned copies |
+| `settings-panel/settings` vs `status-bar/settings` | byte-identical | one drawing, two row-owned copies |
+| `wallpaper-progress/picture` vs `ui/image` | byte-identical | one drawing, two row-owned copies |
 
 The `bold` network art and the `muted`/`low`/`lowest` volume art differ in geometry
-and keep their own files. The state language is unchanged: every level state draws
-all strips and dims the outer ones, outside-in. The before/after render comparison
-is `tickets/req-149-icon-schema-v2/verify-collapse.py` (itr-rendered, geometry +
-effective paint identical for all 142 rows).
+and keep their own drawings. The state language is unchanged: every level state
+draws all strips and dims the outer ones, outside-in. The before/after render
+comparison is `tickets/req-149-icon-schema-v2/verify-collapse.py` (itr-rendered,
+geometry + effective paint identical for all rows).
 
 ## How a `template` path resolves
 
@@ -138,9 +142,11 @@ templates_root / (group.template_dir or ".") / variants[].template
 ```
 
 `template_dir` is optional and defaults to `"."`, so with no `template_dir` the path
-is relative to `templates/` itself — e.g. `status-bar/battery/battery-0/default/icon.svg`.
-A group is a logical name, not necessarily a directory: `battery`, `network` and
-`wifi-*` all live under `status-bar/`.
+is relative to `templates/` itself. The canonical hierarchy makes the group name the
+first path segment: every row is exactly
+`<group>/<variant>/<style>/icon.svg` — e.g. `battery/battery-0/default/icon.svg`.
+A group **is** its directory; a file outside a group directory, or a path shared by
+two rows, fails the gate.
 
 ## Gate
 
@@ -148,24 +154,33 @@ A group is a logical name, not necessarily a directory: `battery`, `network` and
 make validate-icons
 ```
 
-fails the release, naming the file, when a mapping `template:` does not resolve,
-when a token used by a template is declared for neither the group nor the vocabulary,
-when a token name is outside the two families or its value breaks the family's value
-space (a non-role colour, an opacity outside 0..1), when a mapping value is not a
-role declared in `vocabulary.json` (legacy `colorN` carriers and aliases are rejected;
-the shrink-only `phase_a_legacy_baseline` is empty since REQ-008 Phase B), when a
-declared surface is invalid or a `serves` list omits the default surface, when a row's
-surface ink breaks the surface-ink contract, when `styles`/`state`/`bar_mappings.states`
-disagree, when `surface_styles` names a surface the group does not serve, a style the
-group did not declare, sits on a group with no `styles` at all, picks a style whose
-rows render on another surface, or leaves the group's default surface resolving to a
-non-default style, when a variant pin restates its inherited value, when an SVG is not
-well-formed XML, when an `output` is not a bare file name, or when a second group-map
-file appears beside `icons.yaml`. It also fails when a group or variant in
+fails the release, naming the file, when a mapping `template:` does not resolve or is
+not at its canonical `<group>/<variant>/<style>/icon.svg` path, when an SVG sits
+outside a group directory, when a token used by a template is declared for neither
+the group nor the vocabulary, when a token name is outside the two families or its
+value breaks the family's value space (a non-role colour, an opacity outside 0..1),
+when a mapping value is not a role declared in `vocabulary.json` (legacy `colorN`
+carriers and aliases are rejected; the shrink-only `phase_a_legacy_baseline` is empty
+since REQ-008 Phase B), when a declared surface is invalid or a `serves` list omits
+the default surface, when a row's surface ink breaks the surface-ink contract, when a
+styled group's row omits `style`, when `styles`/`state`/`bar_mappings.states`
+disagree (including an unstyled table-addressed row whose effective `state` differs
+from its key), when `surface_styles` names a surface the group does not serve or a
+style the group did not declare, sits on a group with no `styles` at all, or selects
+a style that has no row for a state the table addresses, when a variant pin restates
+its inherited value, when an SVG is not well-formed XML, when an `output` is not a
+bare file name or is not unique within the group / across the map, when a group,
+variant or `bar_mappings` entry carries an unknown key, when `bar_mappings.widget`
+is not a non-empty string or `icon_size` is not a positive integer, or when a second
+group-map file appears beside `icons.yaml`. It also fails when a group or variant in
 `icons.yaml` is missing from `ROLE-MIGRATION.md`. It reports (without failing) an
-unused declared token, an unreferenced template, a `(state, style)` cell the
-corpus does not draw, and a served surface `surface_styles` does not mention (it
-resolves to the default style).
+unused declared token, an unreferenced template, a `(state, style)` cell the corpus
+does not draw, and a served surface `surface_styles` does not mention (it resolves
+to `styles[0]`).
+
+`make gates` runs this validator **and** `make test-icons` (the pytest suite under
+`icons/tests/`), which proves the canonical path ownership and drives every negative
+fixture above through the validator itself.
 
 The contract itself is `schema.json`; the corpus checks it describes are the ones
 above, so a change to the shape and a change to the checker land together, and the

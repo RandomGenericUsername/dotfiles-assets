@@ -4,7 +4,8 @@ The v2 Appearance token set replaces the v1 flat knobs without changing the
 glass declarations that the tokenized set covers. This suite proves the parity
 contract from RFC 105 R-11: converting the template to flattened v2
 placeholders (`surface.panel.bg`, `state.hover.fill`, ...) must expand to the
-same measured declarations as today's `../ags-bar/style.css`.
+same measured declarations as the reviewed `ags-bar` source excerpt pinned in
+`fixtures/parity/settings-net-source.css` (the live sibling is not a gate input).
 
 The expansion reuses ``scripts/validate-skins.py``'s own v2 resolver and
 placeholder expander, so the rendered CSS is the same substitution the gate
@@ -186,13 +187,17 @@ PARITY: dict[str, tuple[str, list[str]]] = {'window.settings-panel': ('style.css
                              ['font-size: 13px', 'color: alpha(@on_surface, 0.7)'])}
 
 
-def source_style() -> Path | None:
-    """Find the read-only ags-bar source next to this repo or its worktree."""
-    for base in (ROOT, *ROOT.parents):
-        candidate = base / "ags-bar" / "style.css"
-        if candidate.is_file():
-            return candidate
-    return None
+def source_style() -> Path:
+    """Return the reviewed source excerpt pinned in this repo.
+
+    The old lookup walked to a sibling `ags-bar` checkout. That checkout is a
+    different repository on its own release cadence, so the test's result
+    depended on which sibling happened to be on disk (and it failed once that
+    repo moved the row into the shared desktop kit). The excerpt is pinned with
+    its provenance in `fixtures/parity/settings-net-source.css`, which makes the
+    parity assertion deterministic from this repo's own data.
+    """
+    return Path(__file__).parent / "fixtures" / "parity" / "settings-net-source.css"
 
 
 def test_glass_expansion_keeps_unit_suffixed_lengths() -> None:
@@ -322,19 +327,16 @@ def test_settings_net_height_matches_source_no_border() -> None:
     assert not any(declaration.startswith("margin-bottom:") for declaration in net)
     assert not any(declaration.startswith("min-height:") for declaration in net)
 
-    if source is not None:
-        block = re.search(
-            r"\.settings-net\s*\{(.*?)\}", source.read_text(), re.DOTALL
-        )
-        assert block is not None
-        declarations = {
-            line.strip()
-            for line in block.group(1).splitlines()
-            if line.strip()
-        }
-        assert "border: none;" in declarations
-        assert "min-height: 0;" in declarations
-        assert not any(line.startswith("margin") for line in declarations)
+    block = re.search(r"\.settings-net\s*\{(.*?)\}", source.read_text(), re.DOTALL)
+    assert block is not None
+    declarations = {
+        line.strip()
+        for line in block.group(1).splitlines()
+        if line.strip()
+    }
+    assert "border: none;" in declarations
+    assert "min-height: 0;" in declarations
+    assert not any(line.startswith("margin") for line in declarations)
 
 
 def test_gap_is_metadata_not_a_rewritten_padding() -> None:

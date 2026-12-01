@@ -27,7 +27,13 @@ WHAT THIS GATE PROVES, and why each part is separate:
      equal the catalog's — the class-level version is a statement about the whole
      set, and half a set at `schema_major: 2` is exactly the drift this catches.
 
-  3. GENERATED AND MUTABLE ARTIFACTS ARE ABSENT (spine AD-11). `icons.json`,
+  3. DERIVED COUNTS MATCH THE CORPUS. `contents` is prose, so a class may declare
+     a `derived_counts` block: machine-readable numbers this gate derives from the
+     tree/mapping instead of trusting a retyped total. The icons class declares
+     `template_dirs`, `svg_files` and `variant_rows`; a mismatch fails, and a
+     metric this gate cannot derive fails rather than passing unchecked.
+
+  4. GENERATED AND MUTABLE ARTIFACTS ARE ABSENT (spine AD-11). `icons.json`,
      `settings.toml`, a rendered `kitty.conf` / `btop.conf` / `.zshrc`, and a
      mutable `active-theme` are produced by the consumer or by the runtime.
      Committing one makes this repository a second source of truth that drifts by
@@ -71,6 +77,13 @@ CATALOG = "catalog.yaml"
 CLASSES = ("icons", "templates", "configs", "content", "desktop", "skins")
 
 CLASS_FIELDS = ("dir", "subdirs", "schema", "schema_major", "contents")
+
+# Optional machine-readable counts. `contents` is prose and prose drifts; a class
+# may declare the numbers a reader would otherwise retype, and this gate derives
+# them from the tree/mapping and fails on a mismatch. Only `icons` defines a
+# derivation today; an unknown metric is an error, not an unchecked number.
+DERIVED_METRICS = {"icons": ("template_dirs", "svg_files", "variant_rows")}
+CLASS_OPTIONAL_FIELDS = ("derived_counts",)
 
 # AD-11: never assets. Matched on the exact file name only -- `btop.conf.j2` is a
 # template (allowed), `btop.conf` is rendered output (forbidden), and conflating
@@ -323,6 +336,76 @@ def check_catalog(root: Path, catalog: dict, errors: list[str]) -> dict:
     return classes
 
 
+def derive_icons_counts(root: Path) -> dict[str, int]:
+    """Derive the icons counts a `derived_counts` block promises, from the corpus."""
+    manifest = root / "icons" / "mappings" / "icons.yaml"
+    data = parse_yaml_subset(
+        manifest.read_text(), "icons/mappings/icons.yaml"
+    )
+    variants = sum(
+        len(entry.get("variants", []))
+        for entry in data.values()
+        if isinstance(entry, dict) and isinstance(entry.get("variants"), list)
+    )
+    templates = root / "icons" / "templates"
+    svgs = list(templates.rglob("*.svg"))
+    group_dirs = {
+        path.relative_to(templates).parts[0]
+        for path in svgs
+        if len(path.relative_to(templates).parts) > 1
+    }
+    return {
+        "template_dirs": len(group_dirs),
+        "svg_files": len(svgs),
+        "variant_rows": variants,
+    }
+
+
+def check_derived_counts(
+    root: Path, name: str, declared: object, errors: list[str]
+) -> None:
+    """Check a class's optional machine-readable counts against the corpus."""
+    if not isinstance(declared, dict):
+        errors.append(f"{CATALOG}: class {name!r} `derived_counts` must be a mapping")
+        return
+    if name not in DERIVED_METRICS:
+        errors.append(
+            f"{CATALOG}: class {name!r} declares `derived_counts` but this gate has no "
+            f"derivation for it; add one (or remove the block)"
+        )
+        return
+    allowed = DERIVED_METRICS[name]
+    unknown = sorted(str(key) for key in declared if str(key) not in allowed)
+    if unknown:
+        errors.append(
+            f"{CATALOG}: class {name!r} `derived_counts` has unknown metric(s) "
+            f"{unknown}; this gate derives {list(allowed)}"
+        )
+    try:
+        actual = derive_icons_counts(root)
+    except (YamlSubsetError, OSError) as exc:
+        errors.append(f"{CATALOG}: cannot derive {name!r} counts ({exc})")
+        return
+    missing = [key for key in allowed if key not in declared]
+    if missing:
+        errors.append(
+            f"{CATALOG}: class {name!r} `derived_counts` is missing {missing}"
+        )
+    for key in allowed:
+        if key not in declared:
+            continue
+        if not isinstance(declared[key], int):
+            errors.append(
+                f"{CATALOG}: class {name!r} derived_counts.{key} must be an integer"
+            )
+            continue
+        if declared[key] != actual[key]:
+            errors.append(
+                f"{CATALOG}: class {name!r} derived_counts.{key} is {declared[key]}, "
+                f"but the corpus derives {actual[key]}"
+            )
+
+
 def check_class_dirs(root: Path, classes: dict, errors: list[str]) -> int:
     """Check each class directory + its declared subdirs; return the dir count."""
     checked = 0
@@ -334,13 +417,17 @@ def check_class_dirs(root: Path, classes: dict, errors: list[str]) -> int:
         if missing_fields:
             errors.append(f"{CATALOG}: class {name!r} is missing {missing_fields}")
             continue
-        extra_fields = [f for f in entry if f not in CLASS_FIELDS]
+        extra_fields = [
+            f for f in entry if f not in CLASS_FIELDS + CLASS_OPTIONAL_FIELDS
+        ]
         if extra_fields:
             errors.append(
                 f"{CATALOG}: class {name!r} has unknown field(s) {extra_fields}; this "
-                f"parser only understands {list(CLASS_FIELDS)} and will not ignore a field "
-                f"it cannot check"
+                f"parser only understands {list(CLASS_FIELDS + CLASS_OPTIONAL_FIELDS)} "
+                f"and will not ignore a field it cannot check"
             )
+        if "derived_counts" in entry:
+            check_derived_counts(root, name, entry["derived_counts"], errors)
 
         directory = entry["dir"]
         if directory != name:
@@ -564,6 +651,23 @@ def main() -> int:
     print(
         f"validate-catalog: AD-11 absence: {examined} files scanned for "
         + ", ".join(FORBIDDEN_BASENAMES)
+    )
+    derived = [
+        (name, entry["derived_counts"])
+        for name, entry in classes.items()
+        if isinstance(entry, dict) and "derived_counts" in entry
+    ]
+    print(
+        "validate-catalog: derived_counts: "
+        + (
+            " ".join(
+                f"{name}="
+                + ",".join(f"{key}:{value}" for key, value in counts.items())
+                for name, counts in derived
+                if isinstance(counts, dict)
+            )
+            or "(none)"
+        )
     )
 
     if errors:
