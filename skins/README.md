@@ -104,10 +104,14 @@ The shared template set has two families, mapped by filename suffix:
   `*.j2` fails closed instead of being silently ignored.
 
 This tag ships `rasi` (`rofi.rasi.j2`) and `conf` (`kitty.conf.j2`). `theme`
-(btop) remains reserved: btop stays palette-only. `skins/schema.json` freezes the
-exact `required_targets` (including `gtk3`/`gtk4`) and `required_artifacts`
-(`rofi`/`rasi`, `kitty`/`conf`); a missing or unregistered template fails
-`validate-skins`.
+(btop) remains reserved: btop stays palette-only. `skins/schema.json` declares
+only the non-app CSS targets this class owns (`frozen.non_app_targets`:
+`gtk3`, `gtk4`, `wlogout`) and the class artifacts (`frozen.required_artifacts`:
+`rofi`/`rasi`, `kitty`/`conf`). The APP target inventory belongs to the
+composition's app list, which derives one `<configDir>.gtk.css.j2` per app, so
+`validate-skins` checks every template it actually has and requires each
+declared non-app target; it never compares against a hand-written app-target
+list or count. `make test-skins` proves a new app target needs no edit here.
 
 ## Template set: `<configDir>.gtk.css.j2` → `<configDir>.css`
 
@@ -468,10 +472,11 @@ expands all twelve templates for all five manifests × both modes (10
 manifest×mode documents per template). It also feeds deterministic host probe
 values through every `[host]` policy: inherited paths must equal the probe,
 non-inherited tokens must not move, and no-host manifests must be unchanged.
-The frozen `required_targets`/`required_artifacts` sets are compared exactly
-with the discovered template families, so a missing `gtk3`, `gtk4`, `rofi` or
-`kitty` template (or any other required consumer) fails the gate instead of
-silently dropping a target. It checks the flattened placeholder vocabulary two ways,
+`frozen.non_app_targets` is the only CSS target inventory this class owns, so a
+missing `gtk3`, `gtk4` or `wlogout` template fails the gate. App targets are
+derived by the consumer from its app list; the gate validates every app template
+it actually finds (name, placeholders, expansion, structure) rather than matching
+a literal list, and `required_artifacts` stays exact for `rofi`/`kitty`. It checks the flattened placeholder vocabulary two ways,
 rejects literal hex, transitions/animations, structure/variant properties and
 layout placeholders in the rendered bytes, enforces the GTK3 dialect ban
 (custom properties/colour-mixing), the GTK3/GTK4 selector allowlist and

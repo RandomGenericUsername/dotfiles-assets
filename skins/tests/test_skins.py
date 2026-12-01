@@ -56,7 +56,7 @@ HEX = re.compile(r"#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\b")
 
 #: target configDir -> (top-level selectors the app really applies, genuine
 #: v2 token placeholders the extraction must use).
-APP_TEMPLATES = {
+TARGET_SPECS = {
     "ags": {
         "selectors": [
             "window.settings-panel",
@@ -442,7 +442,14 @@ APP_TEMPLATES = {
 }
 
 PIN = CONTRACTS / "PIN"
-REQUIRED_TARGETS = set(APP_TEMPLATES) | {"gtk3", "gtk4"}
+#: The class-owned non-app CSS targets. App targets are NOT listed here: the
+#: composition's app list owns that inventory, so the corpus set is read from
+#: the templates this repo actually ships and the app subset is its remainder.
+NON_APP_TARGETS = set(json.loads(SCHEMA.read_text())["frozen"]["non_app_targets"])
+CORPUS_TARGETS = {
+    path.name[: -len(".gtk.css.j2")] for path in TEMPLATES.glob("*.gtk.css.j2")
+}
+APP_TARGETS = CORPUS_TARGETS - NON_APP_TARGETS
 REQUIRED_ARTIFACTS = [
     {"consumer": "rofi", "format": "rasi"},
     {"consumer": "kitty", "format": "conf"},
@@ -579,19 +586,22 @@ def test_corpus_passes_the_gate() -> None:
     errors, notes, stats = validate_skins.validate(ROOT)
     assert errors == []
     assert stats == {
-        "manifests": 5,
-        "templates": 12,
-        "targets": sorted(REQUIRED_TARGETS),
+        "manifests": len(list(MANIFESTS.glob("*.toml"))),
+        "templates": len(list(TEMPLATES.glob("*.j2"))),
+        "targets": sorted(CORPUS_TARGETS),
         "artifacts": ["kitty:conf", "rofi:rasi"],
-        "tokens": 72,
+        "tokens": len(schema()["frozen"]["css_token_paths"]),
         "roles": 51,
-        "expansions": 10,
-        "host_resolutions": 6,
-        "host_manifests": ["glass", "paper", "terminal-host"],
+        "expansions": len(MANIFEST_NAMES) * len(validate_skins.MODES),
+        "host_resolutions": len([name for name in MANIFEST_NAMES if "host" in load_manifest(name)])
+        * len(validate_skins.MODES),
+        "host_manifests": sorted(
+            name for name in MANIFEST_NAMES if "host" in load_manifest(name)
+        ),
     }
     assert any("palette roles ==" in note for note in notes)
     assert any("host policy resolved for glass,paper,terminal-host" in note for note in notes)
-    for target in REQUIRED_TARGETS:
+    for target in CORPUS_TARGETS:
         note = next(
             (item for item in notes if f"targets={target} format=css expanded for" in item),
             "",
@@ -618,10 +628,10 @@ def test_template_target_is_the_filename_prefix() -> None:
     assert sorted(
         path.name[: -len(".gtk.css.j2")]
         for path in TEMPLATES.glob("*.gtk.css.j2")
-    ) == sorted(REQUIRED_TARGETS)
+    ) == sorted(CORPUS_TARGETS)
 
 
-@pytest.mark.parametrize("target", sorted(APP_TEMPLATES))
+@pytest.mark.parametrize("target", sorted(TARGET_SPECS))
 def test_app_template_expands_for_every_manifest_and_mode(target: str) -> None:
     path = TEMPLATES / f"{target}.gtk.css.j2"
     text = path.read_text()
@@ -629,7 +639,7 @@ def test_app_template_expands_for_every_manifest_and_mode(target: str) -> None:
         for mode in ("dark", "light"):
             css = render(text, manifest_name, mode)
             assert "{{" not in css, f"{path.name}: {manifest_name}:{mode}"
-    for selector in APP_TEMPLATES[target]["selectors"]:
+    for selector in TARGET_SPECS[target]["selectors"]:
         assert re.search(
             rf"(?m)^\s*{re.escape(selector)}\s*(?:,|\{{)", text
         ), f"{path.name}: missing selector {selector}"
@@ -960,7 +970,7 @@ def test_ags_clipboard_settings_are_in_page_not_a_popover() -> None:
     assert f"border-radius: {card['radius']}px;" in settings, settings
 
 
-@pytest.mark.parametrize("target", sorted(APP_TEMPLATES))
+@pytest.mark.parametrize("target", sorted(TARGET_SPECS))
 def test_app_template_placeholder_coverage(target: str) -> None:
     text = (TEMPLATES / f"{target}.gtk.css.j2").read_text()
     expected_paths = set(css_token_paths())
@@ -969,11 +979,11 @@ def test_app_template_placeholder_coverage(target: str) -> None:
     assert used
     assert used <= expected, f"{target}: unknown placeholders {sorted(used - expected)}"
     assert not {name for name in used if not name.startswith("SKIN_")}
-    missing = APP_TEMPLATES[target]["tokens"] - used
+    missing = TARGET_SPECS[target]["tokens"] - used
     assert missing == set(), f"{target}: expected genuine tokens missing: {sorted(missing)}"
 
 
-@pytest.mark.parametrize("target", sorted(APP_TEMPLATES))
+@pytest.mark.parametrize("target", sorted(TARGET_SPECS))
 def test_app_template_has_no_literal_hex_transition_or_structure(target: str) -> None:
     text = (TEMPLATES / f"{target}.gtk.css.j2").read_text()
     assert not HEX.search(text), f"{target}: literal hex colour"
@@ -984,7 +994,7 @@ def test_app_template_has_no_literal_hex_transition_or_structure(target: str) ->
         assert not re.search(rf"\b{key}\s*:", text), f"{target}: {key} property"
 
 
-@pytest.mark.parametrize("target", sorted(APP_TEMPLATES))
+@pytest.mark.parametrize("target", sorted(TARGET_SPECS))
 def test_app_template_does_not_expand_layout_tokens(target: str) -> None:
     text = (TEMPLATES / f"{target}.gtk.css.j2").read_text()
     assert not LAYOUT_PLACEHOLDER.search(text), f"{target}: layout placeholder"
@@ -992,6 +1002,26 @@ def test_app_template_does_not_expand_layout_tokens(target: str) -> None:
         for mode in ("dark", "light"):
             css = render(text, manifest_name, mode)
             assert not LAYOUT_PLACEHOLDER.search(css), f"{target}: {manifest_name}:{mode}"
+
+
+@pytest.mark.parametrize("target", sorted(CORPUS_TARGETS))
+def test_every_shipped_target_obeys_the_family_law(target: str) -> None:
+    """The corpus-derived target set (not a hand list) is fully checked: a new
+    app target is swept by this test with no list edit."""
+    filename = f"{target}.gtk.css.j2"
+    assert validate_skins.TEMPLATE_NAME.match(filename), filename
+    text = (TEMPLATES / filename).read_text()
+    assert text.strip(), filename
+    assert not HEX.search(text), f"{filename}: literal hex colour"
+    assert not re.search(r"\b(?:transition|animation)\s*:", text), filename
+    assert not LAYOUT_PLACEHOLDER.search(text), f"{filename}: layout placeholder"
+    expected = {validate_skins._flatten(path) for path in css_token_paths()}
+    used = {match.strip() for match in PLACEHOLDER.findall(text)}
+    assert used, f"{filename}: no placeholders"
+    assert used <= expected, f"{filename}: unknown placeholders {sorted(used - expected)}"
+    for manifest_name in MANIFEST_NAMES:
+        for mode in ("dark", "light"):
+            assert "{{" not in render(text, manifest_name, mode)
 
 
 @pytest.mark.parametrize("name", sorted(FORMAT_TEMPLATES))
@@ -1394,8 +1424,15 @@ def test_gtk_format_template_parses_every_skin(
     assert "parser error" not in result.stderr.lower(), result.stderr
 
 
-def test_required_targets_and_artifacts_match_the_template_matrix() -> None:
-    assert set(schema()["frozen"]["required_targets"]) == REQUIRED_TARGETS
+def test_declared_non_app_targets_and_class_artifacts_are_present() -> None:
+    """This class declares only its non-app targets; the app target set is the
+    consumer's. Every declared non-app target must ship a template and every
+    class-declared artifact must match the corpus."""
+    frozen = schema()["frozen"]
+    assert set(frozen["non_app_targets"]) == NON_APP_TARGETS
+    for target in NON_APP_TARGETS:
+        assert (TEMPLATES / f"{target}.gtk.css.j2").is_file(), target
+    assert set(TARGET_SPECS) <= CORPUS_TARGETS
     assert schema()["frozen"]["required_artifacts"] == REQUIRED_ARTIFACTS
     assert sorted(
         path.name for path in TEMPLATES.glob("*.rasi.j2")
@@ -1841,16 +1878,30 @@ def test_terminal_host_applies_host_radius_and_keeps_terminal_card_fill_with_gtk
 
 
 
-def test_missing_wlogout_template_fails_the_required_target_gate(tmp_path: Path) -> None:
+def test_missing_wlogout_template_fails_the_non_app_target_gate(
+    tmp_path: Path,
+) -> None:
+    """wlogout is a class-declared non-app target, so its absence must fail."""
     root = make_full_root(tmp_path, drop_template="wlogout")
     errors = errors_for(root)
-    assert any("missing required target(s) ['wlogout']" in error for error in errors), errors
+    assert any(
+        "missing declared non-app target(s) ['wlogout']" in error for error in errors
+    ), errors
 
 
-def test_missing_gtk_target_fails_the_required_target_gate(tmp_path: Path) -> None:
+def test_missing_gtk_target_fails_the_non_app_target_gate(tmp_path: Path) -> None:
     root = make_full_root(tmp_path, drop_template="gtk3")
     errors = errors_for(root)
-    assert any("missing required target(s) ['gtk3']" in error for error in errors), errors
+    assert any(
+        "missing declared non-app target(s) ['gtk3']" in error for error in errors
+    ), errors
+
+
+def test_missing_app_target_does_not_fail_the_corpus_gate(tmp_path: Path) -> None:
+    """The app target inventory is the composition's: a missing app template is
+    the installer's coverage failure, not this class's."""
+    root = make_full_root(tmp_path, drop_template="ags-capture")
+    assert errors_for(root) == []
 
 
 def test_missing_rofi_artifact_fails_the_required_artifact_gate(tmp_path: Path) -> None:
@@ -1882,24 +1933,24 @@ def test_unregistered_extra_artifact_fails(tmp_path: Path) -> None:
     ), errors
 
 
-def test_schema_without_required_targets_fails(tmp_path: Path) -> None:
+def test_schema_without_non_app_targets_fails(tmp_path: Path) -> None:
     data = schema()
-    del data["frozen"]["required_targets"]
-    bad_schema = tmp_path / "schema-no-targets.json"
+    del data["frozen"]["non_app_targets"]
+    bad_schema = tmp_path / "schema-no-non-app-targets.json"
     bad_schema.write_text(json.dumps(data))
     root = make_full_root(tmp_path, schema_override=bad_schema)
     errors = errors_for(root)
-    assert any("frozen.required_targets" in error for error in errors), errors
+    assert any("frozen.non_app_targets" in error for error in errors), errors
 
 
-def test_unregistered_extra_target_fails(tmp_path: Path) -> None:
-    data = schema()
-    data["frozen"]["required_targets"].remove("wlogout")
-    bad_schema = tmp_path / "schema-no-wlogout.json"
-    bad_schema.write_text(json.dumps(data))
-    root = make_full_root(tmp_path, schema_override=bad_schema)
-    errors = errors_for(root)
-    assert any("unregistered target(s) ['wlogout']" in error for error in errors), errors
+def test_an_extra_app_target_needs_no_list_edit(tmp_path: Path) -> None:
+    """An eighth app target is accepted by the corpus gate: adding an app means
+    extending the app repo + app list, never this class's inventory."""
+    root = make_full_root(tmp_path)
+    (root / "skins" / "templates" / "ags-newness.gtk.css.j2").write_text(
+        (TEMPLATES / "ags-icme.gtk.css.j2").read_text()
+    )
+    assert errors_for(root) == []
 
 
 def pin_metadata() -> tuple[dict[str, str], dict[str, str]]:

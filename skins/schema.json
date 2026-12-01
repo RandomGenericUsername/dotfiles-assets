@@ -1,5 +1,5 @@
 {
-  "$comment": "The skins contract's LOCAL validation target (Appearance token model v2). Token value types are NOT defined here: every manifest/resolved document is validated against the vendored canonical set under skins/contracts/ (see canonical.delegates and skins/contracts/PIN). The canonical schemas type every length as a unitless JSON number rendered as CSS px, font-weight as unitless, and letter-spacing as a unitless ratio rendered as em; a numeric string such as \"12px\" is rejected. This file adds only the frozen local envelope (schema_major + the five v2 groups + the six required surface roles + optional mode overrides + the optional root host policy) and the palette/forbidden metadata. The vendored appearance-json schema validates the resolved runtime tokens.json (version 2 + the five fully resolved groups); the vendored appearance-artifact schema validates appearance.json. CSS targets are named <configDir>.gtk.css.j2 (rendered <configDir>.css); non-CSS artifacts are named <consumer>.<format>.j2 (rendered <consumer>.<format>), with rofi/rasi and kitty/conf required; theme stays reserved. Both families expand flattened v2 placeholder paths. Layout tokens are TSX-owned and templates MUST NOT emit them as CSS. Re-vendoring must update the PIN hashes and canonical.tag together; schema_major moves independently of the repo tag.",
+  "$comment": "The skins contract's LOCAL validation target (Appearance token model v2). Token value types are NOT defined here: every manifest/resolved document is validated against the vendored canonical set under skins/contracts/ (see canonical.delegates and skins/contracts/PIN). The canonical schemas type every length as a unitless JSON number rendered as CSS px, font-weight as unitless, and letter-spacing as a unitless ratio rendered as em; a numeric string such as \"12px\" is rejected. This file adds only the frozen local envelope (schema_major + the five v2 groups + the six required surface roles + optional mode overrides + the optional root host policy) and the palette/forbidden metadata. The vendored appearance-json schema validates the resolved runtime tokens.json (version 2 + the five fully resolved groups); the vendored appearance-artifact schema validates appearance.json. CSS targets are named <configDir>.gtk.css.j2 (rendered <configDir>.css); the APP target inventory is NOT declared here -- the composition's app list owns it and the installer derives one target per app's configDir -- so frozen.non_app_targets names only the fixed non-app CSS targets this class ships itself (gtk3, gtk4, wlogout). Non-CSS artifacts are named <consumer>.<format>.j2 (rendered <consumer>.<format>), with rofi/rasi and kitty/conf required; theme stays reserved. Both families expand flattened v2 placeholder paths. Layout tokens are TSX-owned and templates MUST NOT emit them as CSS. Re-vendoring must update the PIN hashes and canonical.tag together; schema_major moves independently of the repo tag.",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "skins/schema.json",
   "title": "dotfiles-assets appearance manifest v2",
@@ -116,14 +116,7 @@
       "terminal",
       "terminal-host"
     ],
-    "required_targets": [
-      "ags",
-      "ags-btop-studio",
-      "ags-capture",
-      "ags-clipboard",
-      "ags-icme",
-      "ags-notifications",
-      "ags-wallpaper-selector",
+    "non_app_targets": [
       "gtk3",
       "gtk4",
       "wlogout"
@@ -272,7 +265,8 @@
       "terminal-host is the opt-in Hyprland-following variant of terminal: its base tokens are identical to terminal, and surface.window.radius/border-width, surface.panel.radius/border-width plus surface.card/control/cell.radius are delegated through [host]. Window padding/opacity and the pill radius stay explicit. terminal stays [host]-free and explicit.",
       "gtk3 and gtk4 are ordinary CSS targets with global, conservative selector allowlists. GTK3 must not use custom properties or colour-mixing; both sheets use only named colours/alpha compositing and may not emit layout, size, structure or transition declarations.",
       "rofi is a rasi artifact and kitty is a paint-free conf artifact. rofi keeps solid hyphenated palette roles plus px geometry (no alpha, no underscore role names, typography deferred); kitty projects font_family, font_size, window_padding_width and background_opacity only. kitty colours remain colors.kitty; btop stays palette-only, so no theme template ships in this tag.",
-      "An override group replaces the base group as a whole; there is no deep merge."
+      "An override group replaces the base group as a whole; there is no deep merge.",
+      "frozen.non_app_targets is the only CSS target inventory this class owns: the fixed non-app consumers gtk3, gtk4 and wlogout. App targets are derived by the consumer from its own app list (one <configDir>.gtk.css.j2 per app), so an app target is never added or removed here; validate-skins checks every template it actually has and that each declared non-app target has one."
     ]
   },
   "type": "object",

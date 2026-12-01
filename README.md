@@ -8,7 +8,7 @@ created this repository.
 **Workspace.** The corpus is developed beside its consumers under `~/Development/dotfiles/`. The
 canonical ownership/pin map is
 [`../dotfiles-v3/docs/WORKSPACE.md`](../dotfiles-v3/docs/WORKSPACE.md). This repo's release tag is
-`v1.2.1`; the composition's pin is bumped in its own commit after this repository's gates are green.
+`v1.3.0`; the composition's pin is bumped in its own commit after this repository's gates are green.
 
 ```text
 icons/       templates/  (one directory per icon group)      mappings/  (group -> color, + defaults)
@@ -164,7 +164,8 @@ A published tag is **never moved or deleted**; a fix ships as a new tag. A consu
   namespaced unitless numbers and are declared TSX-owned: templates
   MUST NOT expand `layout.<app>` into CSS. `make validate-skins` enforces the PIN hashes, template
   discovery by family/format (`<configDir>.gtk.css.j2` and `<consumer>.<format>.j2`, unknown suffix
-  fails closed), the exact `required_targets` set (including `gtk3`/`gtk4`) and `required_artifacts`
+  fails closed), the class-declared `non_app_targets` set (only `gtk3`/`gtk4`/`wlogout`; the app
+  target inventory is the composition's app list, never this repo's) and the `required_artifacts`
   set (`rofi`/`rasi`, `kitty`/`conf`), canonical
   numeric types (a `"12px"` string fails), role-only values, no literal hex/transition/structure,
   two-way flattened placeholder coverage, no layout token in any format, the GTK3/GTK4 selector

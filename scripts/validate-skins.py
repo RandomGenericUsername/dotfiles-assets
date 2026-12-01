@@ -61,11 +61,16 @@ WHAT THIS GATE PROVES (Appearance token model v2, contracts v0.14.0):
      `<consumer>.<format>`. Any other `*.j2` suffix fails closed rather than
      being silently ignored.
 
-  6. THE REQUIRED TARGET AND ARTIFACT SETS ARE EXACT. `skins/schema.json`
-     `frozen.required_targets` names every CSS consumer (including `gtk3` and
-     `gtk4`) and `frozen.required_artifacts` names every non-CSS consumer
-     (`rofi`/`rasi`). A missing template fails, and an extra template not in
-     the frozen sets fails too; a consumer cannot land silently. The required
+  6. THIS CLASS DOES NOT OWN THE APP TARGET INVENTORY. The composition's
+     app list owns which apps exist, and the installer derives one
+     `<configDir>.gtk.css.j2` per app; this validator therefore checks every
+     template it ACTUALLY has (name, placeholders, expansion, structure) and
+     requires each non-app target the class declares in `frozen.non_app_targets`
+     (`gtk3`, `gtk4`, `wlogout`) to have one. It never asserts a count or a
+     hand-written app-target list, so adding an app target needs no edit here.
+     `frozen.required_artifacts` still names the non-CSS consumers
+     (`rofi`/`rasi`, `kitty`/`conf`) because those are class data, not the app
+     inventory, and an unregistered artifact fails closed. The required
      six-role surface includes `window`; a manifest without it fails the
      vendored schema and is never populated from `panel`. The global
      GTK sheets are restricted to a conservative selector allowlist and may not
@@ -1741,36 +1746,41 @@ def validate(root: Path) -> tuple[list[str], list[str], dict]:
                 f"or <consumer>.<format>.j2"
             )
 
-    declared_targets = frozen.get("required_targets")
+    # The APP CSS target inventory is the composition's (its app list derives
+    # one `<configDir>.gtk.css.j2` per app), so this class must not carry it.
+    # It declares only the fixed NON-APP targets it ships itself, as data.
+    declared_non_app = frozen.get("non_app_targets")
     if (
-        not isinstance(declared_targets, list)
-        or not declared_targets
-        or not all(isinstance(item, str) for item in declared_targets)
+        not isinstance(declared_non_app, list)
+        or not declared_non_app
+        or not all(isinstance(item, str) for item in declared_non_app)
         or not all(
             TEMPLATE_NAME.match(f"{item}{TEMPLATE_SUFFIX}")
-            for item in declared_targets
+            for item in declared_non_app
         )
+        or len(set(declared_non_app)) != len(declared_non_app)
     ):
         errors.append(
-            f"{SCHEMA}: frozen.required_targets must be a non-empty list of "
-            f"<configDir> names matching {TEMPLATE_NAME.pattern}"
+            f"{SCHEMA}: frozen.non_app_targets must be a non-empty list of "
+            f"unique <configDir> names matching {TEMPLATE_NAME.pattern}"
         )
     else:
-        required = set(declared_targets)
+        declared = set(declared_non_app)
         found = set(stats["targets"])
-        missing = sorted(required - found)
-        extra = sorted(found - required)
+        missing = sorted(declared - found)
         if missing:
             errors.append(
-                f"{TEMPLATES_DIR}/: missing required target(s) {missing}; the "
-                f"frozen target set is {sorted(required)}"
+                f"{TEMPLATES_DIR}/: missing declared non-app target(s) "
+                f"{missing}; {SCHEMA} frozen.non_app_targets names "
+                f"{sorted(declared)}"
             )
-        if extra:
-            errors.append(
-                f"{TEMPLATES_DIR}/: unregistered target(s) {extra}; add them to "
-                f"{SCHEMA} frozen.required_targets"
-            )
-        notes.append(f"required targets: {','.join(sorted(required))}")
+        notes.append(f"non-app targets: {','.join(sorted(declared))}")
+        # App targets are whatever else the corpus ships; they are validated as
+        # templates, not against a list owned here.
+        notes.append(
+            "app targets (inventory owned by the consumer's app list): "
+            + (",".join(sorted(found - declared)) or "-")
+        )
 
     declared_artifacts = frozen.get("required_artifacts")
     if (

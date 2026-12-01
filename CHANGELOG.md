@@ -1,3 +1,26 @@
+## 1.3.0 — the skins class stops owning the app-target inventory
+
+- **The ten-name CSS target list is gone.** `skins/schema.json`
+  `frozen.required_targets` (seven AGS app targets plus `gtk3`, `gtk4`,
+  `wlogout`) was a hand-written second inventory of the composition's
+  `apps.yaml`. It is replaced by `frozen.non_app_targets` — the fixed non-app
+  targets this class ships itself (`gtk3`, `gtk4`, `wlogout`) as explicit data.
+  App targets are derived by the consumer from its own app list: one
+  `<configDir>.gtk.css.j2` per app. Adding an app needs no edit here.
+- **`validate-skins` validates the templates it has, not a list.** It still
+  fails closed on an unknown template suffix, requires every declared non-app
+  target to have a template, and checks every shipped template's name,
+  placeholders, expansion and structure. It no longer asserts a target count or
+  an app-target list; an extra app template is a valid corpus member, and a
+  missing app template is the installer's coverage failure.
+- **Class data stays exact.** `frozen.required_artifacts` (`rofi`/`rasi`,
+  `kitty`/`conf`) is not the app inventory and is still matched exactly.
+- **Fixtures prove the rule.** An eighth app target is accepted with no list
+  edit, a missing declared non-app target still fails, and a missing app target
+  is accepted by this class.
+- Consumers: the engine's `verify` must read `frozen.non_app_targets` and derive
+  the app targets; dotfiles-provision `v0.1.121` is that release.
+
 ## 1.2.1 — restore the v0.22.3–v0.22.6 skins rules lost at v0.23.0
 
 - **The `surface.overlay` rework was branched before `v0.22.3`–`v0.22.6`.** Tag

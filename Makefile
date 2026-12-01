@@ -143,8 +143,10 @@ validate-desktop:
 # appearance-json; every role is palette.v1 (no aliases); no value is a literal hex,
 # transition or structure token; templates are discovered by family and format
 # (<configDir>.gtk.css.j2 CSS targets, <consumer>.<format>.j2 artifacts) with an
-# unknown suffix failing closed; the frozen required_targets (including gtk3/gtk4)
-# and required_artifacts (rofi/rasi, kitty/conf) sets are matched exactly; every flattened
+# unknown suffix failing closed; the class-owned frozen non_app_targets (gtk3/gtk4/
+# wlogout) are required while app targets are whatever the corpus ships (the app list
+# owns that inventory) and required_artifacts (rofi/rasi, kitty/conf) is matched
+# exactly; every flattened
 # {{SKIN_*}} placeholder names a v2 token and no layout token appears in any format;
 # and every template expands for every manifest x mode with the per-format unit rule
 # plus the GTK3/GTK4 selector/dialect, rasi solid-role and kitty conf
