@@ -1,18 +1,17 @@
-"""Icon corpus tests: canonical template ownership, row semantics, and the gate.
+"""Icon corpus tests: canonical ownership, the family model, and the gate.
 
-The tests derive every count from `icons/mappings/icons.yaml` and the template
-tree. A number typed into a test is a second source of truth that goes stale on
-the next corpus edit; the row/file equality and the canonical path are the real
-rules.
+Every count is derived from `icons/mappings/icons.yaml` and the template tree. A
+number typed into a test is a second source of truth that goes stale on the next
+corpus edit; the row/file equality and the canonical path are the real rules.
 
-The gate tests drive `scripts/validate-icons.py` itself against a two-row
-fixture corpus, so each new release-time check has a failure it is proven to
-catch (and a pass it does not overreach into).
+The gate tests drive `scripts/validate-icons.py` itself against a small fixture
+corpus, so each release-time check has a failure it is proven to catch.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from copy import deepcopy
 from pathlib import Path
@@ -41,6 +40,8 @@ validate_catalog = importlib.util.module_from_spec(_CATALOG_SPEC)
 sys.modules["validate_catalog"] = validate_catalog
 _CATALOG_SPEC.loader.exec_module(validate_catalog)
 
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
 
 def _group(name: str) -> dict:
     return MANIFEST[name]
@@ -50,36 +51,32 @@ def _variants(name: str) -> dict[str, dict]:
     return {variant["name"]: variant for variant in _group(name)["variants"]}
 
 
-def _rows() -> list[tuple[str, str, str, str]]:
-    """(group, variant name, style, template) for every row in the group map."""
-    rows: list[tuple[str, str, str, str]] = []
+def _rows() -> list[tuple[str, str, str, str, str]]:
+    """(group, variant name, state, style, template) for every row."""
+    rows: list[tuple[str, str, str, str, str]] = []
     for group_name, group in MANIFEST.items():
         for variant in group["variants"]:
+            state = variant.get("state", variant["name"])
             style = variant.get("style") or "default"
-            rows.append((group_name, variant["name"], style, variant["template"]))
+            rows.append((group_name, variant["name"], state, style, variant["template"]))
     return rows
 
 
 def test_every_row_owns_one_canonical_template() -> None:
-    # The canonical hierarchy is `<group>/<variant>/<style>/icon.svg`, and the
-    # composer materialized every shared drawing so a row owns exactly one file.
-    # Deriving all three counts from the data/tree is the proof: a row count that
-    # disagrees with the SVG count, or a template path shared by two rows, fails.
+    # Canonical hierarchy: `<group>/<state>/<style>/icon.svg`, one file per row.
     rows = _rows()
     svgs = sorted(TEMPLATES.rglob("*.svg"))
     assert len(rows) == len(svgs)
-    assert len({template for _group_name, _name, _style, template in rows}) == len(rows)
+    assert len({template for *_rest, template in rows}) == len(rows)
     assert {template for *_rest, template in rows} == {
         path.relative_to(TEMPLATES).as_posix() for path in svgs
     }
 
-    for group_name, name, style, template in rows:
-        assert template == f"{group_name}/{name}/{style}/icon.svg"
+    for group_name, name, state, style, template in rows:
+        assert template == f"{group_name}/{state}/{style}/icon.svg", (group_name, name)
         assert (TEMPLATES / template).is_file(), template
         assert template.split("/", 1)[0] == group_name
 
-    # A group directory holds only rows from that group: the top-level directory
-    # is the group name, and every group has a directory at this tag.
     group_dirs = {path.name for path in TEMPLATES.iterdir() if path.is_dir()}
     assert group_dirs == set(MANIFEST)
     for directory in TEMPLATES.iterdir():
@@ -90,198 +87,197 @@ def test_every_row_owns_one_canonical_template() -> None:
             assert relative.startswith(f"{directory.name}/"), relative
 
 
-def test_media_controls_carry_active_and_shape_states() -> None:
-    group = _group("media-controls")
-    assert group["surface"] == "dark-glass"
-    assert group["color_mappings"]["COLOR_FOREGROUND"] == "on_surface"
-    variants = _variants("media-controls")
-    assert set(variants) == {"shuffle", "shuffle-active", "repeat", "repeat-once", "repeat-off"}
-    assert "color_mappings" not in variants["shuffle"]
-    assert variants["shuffle-active"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
-    assert variants["repeat"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
-    assert variants["repeat-once"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
-    assert "color_mappings" not in variants["repeat-off"]
-    for variant in variants.values():
-        template = TEMPLATES / variant["template"]
-        assert template.is_file(), template
-        assert "{{COLOR_FOREGROUND}}" in template.read_text(), template
-    assert 'fill-opacity="0.5"' in (TEMPLATES / variants["shuffle"]["template"]).read_text()
-    assert 'fill-opacity' not in (TEMPLATES / variants["shuffle-active"]["template"]).read_text()
+def test_no_group_or_variant_pins_the_ink() -> None:
+    # The surface owns the ink; only defaults.yaml declares COLOR_FOREGROUND.
+    assert validate_icons.load_defaults(ROOT, [])["COLOR_FOREGROUND"] == "on_surface"
+    for group_name, group in MANIFEST.items():
+        mappings = group.get("color_mappings") or {}
+        assert not (set(mappings) & set(validate_icons.INK_TOKENS)), group_name
+        for variant in group["variants"]:
+            mappings = variant.get("color_mappings") or {}
+            assert not (set(mappings) & set(validate_icons.INK_TOKENS)), (
+                group_name,
+                variant["name"],
+            )
 
 
-def test_serves_matches_every_paint_site() -> None:
-    # REQ-151: a group must declare every layer it is painted on, or the
-    # surface-aware chain treats the glyph as a wrong-surface blank.
-    # `brightness` is drawn by the dark-glass settings slider; the three media
-    # groups are painted by both the dark-glass panel/tray and the wallpaper
-    # media strip. Defaults stay where they were.
-    assert _group("brightness")["surface"] == "wallpaper"
-    assert _group("brightness")["serves"] == ["wallpaper", "dark-glass"]
-    for name in ("media-controls", "media-transport", "media-transport-panel"):
-        assert _group(name)["surface"] == "dark-glass"
-        assert _group(name)["serves"] == ["wallpaper", "dark-glass"]
-
-    # No other group was widened: these are the only multi-surface groups.
-    multi_surface = {
-        name
-        for name, group in MANIFEST.items()
-        if len(group.get("serves", [group["surface"]])) > 1
-    }
-    assert multi_surface == {
-        "battery",
-        "power-menu",
-        "bluetooth",
-        "volume",
-        "microphone",
-        "brightness",
-        "media-controls",
-        "media-transport",
-        "media-transport-panel",
-    }
-
-
-def test_settings_gear_is_one_drawing_owned_by_both_rows() -> None:
-    settings = _variants("settings")["default"]
-    panel = _variants("settings-panel")["settings"]
-    assert settings["template"] == "settings/default/default/icon.svg"
-    assert panel["template"] == "settings-panel/settings/default/icon.svg"
-    # The canonical hierarchy gives each row its own file; schema_major 2 still
-    # single-sources the byte-identical drawing, so the two copies cannot drift.
-    assert settings["template"] != panel["template"]
-    assert (TEMPLATES / settings["template"]).read_bytes() == (
-        TEMPLATES / panel["template"]
-    ).read_bytes()
-    for variant in (settings, panel):
-        path = TEMPLATES / variant["template"]
-        assert path.is_file(), path
-        text = path.read_text()
-        assert 'viewBox="0 0 1024 1024"' in text
-        assert "{{COLOR_FOREGROUND}}" in text
-    assert _group("settings")["surface"] == "wallpaper"
-    assert _group("settings-panel")["surface"] == "dark-glass"
-    assert "color_mappings" not in panel
-    assert _group("settings-panel")["color_mappings"]["COLOR_FOREGROUND"] == "on_surface"
-
-
-def test_schema_major_2_retires_system_rows_and_collapses_ladders() -> None:
-    names = {
-        variant["name"]
-        for group in MANIFEST.values()
-        for variant in group["variants"]
-    }
-    assert not [name for name in names if name.startswith("system-")]
-
-    # The collapse is provenance, not path sharing: the materialized copies are
-    # byte-identical, so the drawing is still one drawing while every row owns
-    # its canonical file.
-    ladder_groups = {
-        "signal-": "settings-panel/signal-high/default/icon.svg",
-        "wifi-signal-": "settings-panel/wifi-signal-full/default/icon.svg",
-        "bluetooth-signal-": "settings-panel/bluetooth-signal-full/default/icon.svg",
-    }
-    variants = _variants("settings-panel")
-    for prefix, exemplar in ladder_groups.items():
-        names_in_group = [name for name in variants if name.startswith(prefix)]
-        assert names_in_group, prefix
-        expected = (TEMPLATES / exemplar).read_bytes()
-        for name in names_in_group:
-            assert (TEMPLATES / variants[name]["template"]).read_bytes() == expected, name
-        if prefix == "signal-":
-            for name in names_in_group:
-                if name.endswith(("-low", "-medium", "-good")):
-                    assert any(
-                        token.startswith("OPACITY_")
-                        for token in (variants[name].get("color_mappings") or {})
-                    ), name
-
-    volume = _variants("volume")
-    assert volume["medium"]["template"] == "volume/medium/default/icon.svg"
-    assert volume["max"]["template"] == "volume/max/default/icon.svg"
-    assert volume["medium"]["template"] != volume["max"]["template"]
-    assert (TEMPLATES / volume["medium"]["template"]).read_bytes() == (
-        TEMPLATES / volume["max"]["template"]
-    ).read_bytes()
-    assert volume["medium"]["color_mappings"]["OPACITY_ARC_1"] == "0.5"
-
-    network = _variants("network")
-    for state in ("wifi-high", "wifi-medium", "wifi-low"):
-        default = network[f"{state}-default"]["template"]
-        rounded = network[f"{state}-rounded"]["template"]
-        assert default == f"network/{state}-default/default/icon.svg"
-        assert rounded == f"network/{state}-rounded/rounded/icon.svg"
-        assert (TEMPLATES / default).read_bytes() == (
-            TEMPLATES / "network/wifi-high-default/default/icon.svg"
-        ).read_bytes()
-        assert (TEMPLATES / rounded).read_bytes() == (
-            TEMPLATES / "network/wifi-high-rounded/rounded/icon.svg"
-        ).read_bytes()
-    assert network["ethernet-connected-rounded"]["template"] != (
-        network["ethernet-connected-bold"]["template"]
+def test_every_color_mapping_value_is_a_role_not_a_literal() -> None:
+    roles = set(
+        yaml.safe_load((ICONS / "mappings/vocabulary.json").read_text())["roles"]
     )
-    assert (TEMPLATES / network["ethernet-connected-rounded"]["template"]).read_bytes() == (
-        TEMPLATES / network["ethernet-connected-bold"]["template"]
-    ).read_bytes()
-    assert _group("network")["styles"] == ["default", "bold", "rounded"]
+    defaults = validate_icons.load_defaults(ROOT, [])
+    for group_name, group in MANIFEST.items():
+        maps = [group.get("color_mappings") or {}]
+        maps += [variant.get("color_mappings") or {} for variant in group["variants"]]
+        for mapping in maps:
+            for token, value in mapping.items():
+                if token.startswith("COLOR_"):
+                    assert not HEX.match(str(value)), (group_name, token, value)
+                    assert value in roles, (group_name, token, value)
+    for token, value in defaults.items():
+        assert not HEX.match(str(value)), (token, value)
+        assert value in roles, (token, value)
 
 
-def test_bluetooth_carries_rune_and_badge_as_styles_chosen_per_surface() -> None:
+def test_wifi_is_one_family_with_bare_and_badge_styles() -> None:
+    group = _group("wifi")
+    assert group["surface"] == "wallpaper"
+    assert group["serves"] == ["wallpaper", "dark-glass"]
+    assert group["styles"] == ["bare", "badge"]
+    assert group["surface_styles"] == {"wallpaper": "bare", "dark-glass": "badge"}
+    assert group["color_mappings"]["COLOR_BACKGROUND"] == "surface_container_high"
+
+    variants = _variants("wifi")
+    assert {(v["state"], v["style"]) for v in variants.values()} == {
+        (state, style)
+        for state in ("full", "high", "medium", "low")
+        for style in ("bare", "badge")
+    }
+    # The bar's high and the panel's good unify on `high`.
+    assert "good" not in {v["state"] for v in variants.values()}
+    assert variants["full-badge"]["state"] == "full"
+    assert variants["high-badge"]["state"] == "high"
+    for name, variant in variants.items():
+        assert "COLOR_FOREGROUND" not in (variant.get("color_mappings") or {})
+        if variant["style"] == "badge":
+            text = (TEMPLATES / variant["template"]).read_text()
+            assert "{{COLOR_BACKGROUND}}" in text
+            assert "{{COLOR_FOREGROUND}}" in text
+
+
+def test_ethernet_and_wifi_status_are_split_bare_families() -> None:
+    assert "network" not in MANIFEST
+    ethernet = _group("ethernet")
+    assert ethernet["surface"] == "wallpaper"
+    assert ethernet["serves"] == ["wallpaper"]
+    assert ethernet["styles"] == ["bare"]
+    assert {v["state"] for v in ethernet["variants"]} == {
+        "connected",
+        "no-internet",
+        "not-connected",
+    }
+    status = _group("wifi-status")
+    assert status["surface"] == "wallpaper"
+    assert status["styles"] == ["bare"]
+    assert {v["state"] for v in status["variants"]} == {
+        "no-internet",
+        "not-connected",
+    }
+    for name in ("ethernet", "wifi-status"):
+        for variant in _group(name)["variants"]:
+            assert variant["style"] == "bare"
+            assert variant["template"].startswith(f"{name}/")
+
+
+def test_settings_is_one_gear_for_bar_and_panel() -> None:
+    assert "settings-panel" not in MANIFEST
+    group = _group("settings")
+    assert group["surface"] == "wallpaper"
+    assert group["serves"] == ["wallpaper", "dark-glass"]
+    assert len(group["variants"]) == 1
+    row = group["variants"][0]
+    assert row["template"] == "settings/default/default/icon.svg"
+    assert row["output"] == "status-bar-settings.svg"
+    assert "{{COLOR_FOREGROUND}}" in (TEMPLATES / row["template"]).read_text()
+    # The panel gear is not a second group/row any more.
+    assert not (TEMPLATES / "settings-panel").exists()
+
+
+def test_bluetooth_badge_style_replaces_the_panel_duplicate() -> None:
     group = _group("bluetooth")
-    # ONE category, two art sets: the style axis carries the drawing, and
-    # `surface_styles` says which surface renders which style (REQ-150).
     assert group["styles"] == ["rune", "badge"]
     assert group["surface_styles"] == {"wallpaper": "rune", "dark-glass": "badge"}
-    assert group["serves"] == ["wallpaper", "dark-glass"]
-    assert group["surface"] == "wallpaper"
-    # `surface_styles` is a render-time choice, not a row-placement contract: the
-    # group's default surface may select a non-default style and any declared
-    # style may be selected on any served surface (REQ-150 correction).
-    assert group["styles"][0] == "rune"
-    # The bar's state table is resolution data and does not move.
-    assert group["bar_mappings"]["states"] == {
-        "bluetooth-on": "bluetooth-on",
-        "bluetooth-off": "bluetooth-off",
-    }
-
     variants = _variants("bluetooth")
-    assert set(variants) == {
-        "bluetooth-on",
-        "bluetooth-off",
-        "bluetooth-on-badge",
-        "bluetooth-off-badge",
-    }
     assert {(v["state"], v["style"]) for v in variants.values()} == {
         ("bluetooth-on", "rune"),
         ("bluetooth-off", "rune"),
         ("bluetooth-on", "badge"),
         ("bluetooth-off", "badge"),
     }
+    for name, variant in variants.items():
+        assert "COLOR_FOREGROUND" not in (variant.get("color_mappings") or {}), name
+        assert "surface" not in variant
+        assert (TEMPLATES / variant["template"]).is_file()
 
-    # The rune set is the bar art, on the group's default (wallpaper) surface.
-    for name in ("bluetooth-on", "bluetooth-off"):
-        assert variants[name]["style"] == "rune"
-        assert "template" in variants[name]
-        assert "surface" not in variants[name]
-        assert "color_mappings" not in variants[name]
 
-    # The badge set is the PANEL art: the same drawing as the settings-panel
-    # rows (materialized per row) and the panel's own pins -- on = accent tint,
-    # off = the panel ink. No row-level `surface`: the style is served on every
-    # surface of the group, so a flip of `surface_styles` is legal.
-    panel = _variants("settings-panel")
-    panel_drawing = (TEMPLATES / panel["bluetooth"]["template"]).read_bytes()
-    for name in ("bluetooth-on-badge", "bluetooth-off-badge"):
-        assert variants[name]["style"] == "badge"
-        assert "surface" not in variants[name]
-        assert (TEMPLATES / variants[name]["template"]).read_bytes() == panel_drawing
-    assert variants["bluetooth-on-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
-    assert variants["bluetooth-off-badge"]["color_mappings"]["COLOR_FOREGROUND"] == "on_surface"
-    assert panel["bluetooth"]["color_mappings"]["COLOR_FOREGROUND"] == "primary"
-    assert "color_mappings" not in panel["bluetooth-off"]
-    assert TEMPLATES.joinpath(panel["bluetooth"]["template"]).is_file()
+def test_bluetooth_signal_is_its_own_normalized_strength_family() -> None:
+    group = _group("bluetooth-signal")
+    assert group["surface"] == "dark-glass"
+    assert group["serves"] == ["dark-glass"]
+    assert group["styles"] == ["badge"]
+    assert group["color_mappings"]["COLOR_BACKGROUND"] == "surface_container_high"
+    variants = _variants("bluetooth-signal")
+    assert set(variants) == {"full", "good", "medium", "low"}
+    for variant in variants.values():
+        assert "COLOR_FOREGROUND" not in (variant.get("color_mappings") or {})
+        assert "COLOR_BACKGROUND" not in (variant.get("color_mappings") or {})
+        assert variant["style"] == "badge"
+
+
+def test_media_is_one_family_with_bare_and_filled_drawings() -> None:
+    for retired in ("media-controls", "media-transport", "media-transport-panel"):
+        assert retired not in MANIFEST
+    group = _group("media")
+    assert group["surface"] == "dark-glass"
+    assert group["serves"] == ["wallpaper", "dark-glass"]
+    assert group["styles"] == ["bare", "filled"]
+    assert "surface_styles" not in group
+    variants = _variants("media")
+    assert {(v["state"], v["style"]) for v in variants.values()} == {
+        ("shuffle", "bare"),
+        ("shuffle-active", "bare"),
+        ("repeat", "bare"),
+        ("repeat-once", "bare"),
+        ("repeat-off", "bare"),
+        ("previous", "bare"),
+        ("next", "bare"),
+        ("play", "bare"),
+        ("pause", "bare"),
+        ("play", "filled"),
+        ("pause", "filled"),
+    }
+    for variant in variants.values():
+        assert "COLOR_FOREGROUND" not in (variant.get("color_mappings") or {})
+    filled = (TEMPLATES / variants["play-filled"]["template"]).read_text()
+    assert "{{COLOR_BACKGROUND}}" in filled
+
+
+def test_the_retired_families_are_gone() -> None:
+    names = {
+        variant["name"] for group in MANIFEST.values() for variant in group["variants"]
+    }
+    assert not [name for name in names if name.startswith("system-")]
+    assert not [name for name in names if name.startswith("signal-")]
+    assert _group("wlogout")["surface"] == "wallpaper"
+
+
+def test_categories_partition_every_group() -> None:
+    data = yaml.safe_load((ICONS / "mappings/categories.yaml").read_text())
+    categories = data["categories"]
+    assert [category["name"] for category in categories] == [
+        "Audio",
+        "Connectivity",
+        "Power",
+        "System",
+        "Launchers",
+        "Interface",
+        "Feedback",
+        "Legacy · unassigned",
+    ]
+    assigned: list[str] = []
+    for category in categories:
+        assert category["groups"]
+        assigned.extend(category["groups"])
+    assert len(assigned) == len(set(assigned))
+    assert set(assigned) == set(MANIFEST)
+    # Compatibility: the taxonomy is not a mapping.
+    assert "categories" in yaml.safe_load(
+        (ICONS / "mappings/categories.yaml").read_text()
+    )
 
 
 # --------------------------------------------------------------------------- #
-# The gate's new release-time checks, each driven through check_mappings()
+# The gate's release-time checks, each driven through check_mappings()
 # --------------------------------------------------------------------------- #
 
 
@@ -293,7 +289,6 @@ def _base_group() -> dict:
     return {
         "g": {
             "surface": "wallpaper",
-            "color_mappings": {"COLOR_FOREGROUND": "on_backdrop"},
             "variants": [
                 {"name": "a", "template": "g/a/default/icon.svg", "output": "a.svg"},
             ],
@@ -306,12 +301,31 @@ def _base_group() -> dict:
     }
 
 
-def _write_corpus(root: Path, groups: dict) -> None:
+def _categories_for(groups: dict) -> list[dict]:
+    return [{"name": "Test", "groups": list(groups)}]
+
+
+def _categories_text(categories: list[dict]) -> str:
+    lines = ["categories:"]
+    for category in categories:
+        lines.append(f"  - name: {category['name']}")
+        lines.append("    groups:")
+        for group in category["groups"]:
+            lines.append(f"      - {group}")
+    return "\n".join(lines) + "\n"
+
+
+def _write_corpus(
+    root: Path, groups: dict, categories: list[dict] | None = None
+) -> None:
     mappings = root / "icons" / "mappings"
     mappings.mkdir(parents=True)
     (mappings / "icons.yaml").write_text("g: {}\n")
     (mappings / "defaults.yaml").write_text(
         "defaults:\n  COLOR_FOREGROUND: on_backdrop\n"
+    )
+    (mappings / "categories.yaml").write_text(
+        _categories_text(categories if categories is not None else _categories_for(groups))
     )
     proposal: list[str] = []
     for group_name, entry in groups.items():
@@ -331,7 +345,6 @@ def _with_wlogout(groups: dict) -> dict:
     groups = deepcopy(groups)
     groups["wlogout"] = {
         "surface": "wallpaper",
-        "color_mappings": {"COLOR_FOREGROUND": "on_backdrop"},
         "variants": [
             {
                 "name": "lock",
@@ -343,18 +356,26 @@ def _with_wlogout(groups: dict) -> dict:
     return groups
 
 
-def _run_gate(tmp_path: Path, monkeypatch, groups: dict):
+def _run_gate(
+    tmp_path: Path,
+    monkeypatch,
+    groups: dict,
+    categories: list[dict] | None = None,
+):
     root = tmp_path
     groups = _with_wlogout(groups)
-    _write_corpus(root, groups)
+    _write_corpus(root, groups, categories)
     _write_wlogout_stylesheet(
         root, [variant["output"] for variant in groups["wlogout"]["variants"]]
     )
-    monkeypatch.setattr(
-        validate_icons,
-        "parse_yaml_subset",
-        lambda _text, _source: deepcopy(groups),
-    )
+    real_parse = validate_icons.parse_yaml_subset
+
+    def fake_parse(text: str, source: str):
+        if source == validate_icons.MANIFEST:
+            return deepcopy(groups)
+        return real_parse(text, source)
+
+    monkeypatch.setattr(validate_icons, "parse_yaml_subset", fake_parse)
     errors: list[str] = []
     notes: list[str] = []
     validate_icons.check_mappings(
@@ -373,6 +394,67 @@ def test_gate_accepts_the_base_fixture(tmp_path, monkeypatch) -> None:
     assert errors == []
 
 
+def test_gate_rejects_a_group_ink_pin(tmp_path, monkeypatch) -> None:
+    groups = _base_group()
+    groups["g"]["color_mappings"] = {"COLOR_FOREGROUND": "on_backdrop"}
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
+    assert any("is an ink pin" in e for e in errors), errors
+
+
+def test_gate_rejects_a_variant_ink_pin(tmp_path, monkeypatch) -> None:
+    groups = _base_group()
+    groups["g"]["variants"][0]["color_mappings"] = {"COLOR_JOIN": "on_backdrop"}
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
+    assert any("is an ink pin" in e for e in errors), errors
+
+
+def test_gate_rejects_a_literal_hex_mapping_value(tmp_path, monkeypatch) -> None:
+    groups = _base_group()
+    groups["g"]["color_mappings"] = {"COLOR_ACCENT": "#ff0000"}
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
+    assert any("literal colours are forbidden" in e for e in errors), errors
+
+
+def test_gate_rejects_literal_paint_in_a_non_brand_template(
+    tmp_path, monkeypatch
+) -> None:
+    groups = _base_group()
+    _write_corpus(tmp_path, _with_wlogout(groups))
+    path = tmp_path / "icons" / "templates" / "g" / "a" / "default" / "icon.svg"
+    path.write_text('<svg xmlns="http://www.w3.org/2000/svg"><path fill="#ff0000"/></svg>')
+    real_parse = validate_icons.parse_yaml_subset
+
+    def fake_parse(text: str, source: str):
+        if source == validate_icons.MANIFEST:
+            return deepcopy(_with_wlogout(groups))
+        return real_parse(text, source)
+
+    monkeypatch.setattr(validate_icons, "parse_yaml_subset", fake_parse)
+    _write_wlogout_stylesheet(tmp_path, ["lock.svg"])
+    errors: list[str] = []
+    validate_icons.check_mappings(
+        tmp_path, {"COLOR_FOREGROUND": "on_backdrop"}, {"on_surface"}, [], errors, []
+    )
+    assert any("literal paint" in e for e in errors), errors
+
+
+def test_gate_rejects_a_shared_template_path(tmp_path, monkeypatch) -> None:
+    groups = _base_group()
+    groups["g"]["variants"].append(
+        {"name": "b", "template": "g/a/default/icon.svg", "output": "b.svg"}
+    )
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
+    assert any("is also owned by" in e for e in errors), errors
+
+
+def test_gate_rejects_a_style_that_owns_no_row(tmp_path, monkeypatch) -> None:
+    groups = _base_group()
+    groups["g"]["styles"] = ["default", "bold"]
+    groups["g"]["variants"][0]["style"] = "default"
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
+    assert any("own no row" in e for e in errors), errors
+
+
 def test_gate_rejects_duplicate_output_within_a_group(tmp_path, monkeypatch) -> None:
     groups = _base_group()
     groups["g"]["variants"].append(
@@ -386,7 +468,6 @@ def test_gate_rejects_duplicate_output_across_groups(tmp_path, monkeypatch) -> N
     groups = _base_group()
     groups["h"] = {
         "surface": "wallpaper",
-        "color_mappings": {"COLOR_FOREGROUND": "on_backdrop"},
         "variants": [
             {"name": "b", "template": "h/b/default/icon.svg", "output": "a.svg"},
         ],
@@ -432,8 +513,6 @@ def test_gate_rejects_unknown_group_variant_and_bar_keys(tmp_path, monkeypatch) 
 def test_gate_rejects_a_state_target_that_does_not_declare_the_state(
     tmp_path, monkeypatch
 ) -> None:
-    # Unstyled (no `styles`): the table key and the target row's `state` must
-    # agree, exactly as they do on a styled group.
     groups = _base_group()
     groups["g"]["bar_mappings"]["states"] = {"other": "a"}
     errors, _notes = _run_gate(tmp_path, monkeypatch, groups)
@@ -441,15 +520,12 @@ def test_gate_rejects_a_state_target_that_does_not_declare_the_state(
 
 
 def test_gate_rejects_an_unaddressable_declared_state(tmp_path, monkeypatch) -> None:
-    # A row that declares `state:` is part of the bar vocabulary and must be
-    # addressable; a row that declares none (power-menu's modern variants) is
-    # outside it and needs no table entry.
     groups = _base_group()
     groups["g"]["variants"].append(
         {
             "name": "b",
             "state": "other",
-            "template": "g/b/default/icon.svg",
+            "template": "g/other/default/icon.svg",
             "output": "b.svg",
         }
     )
@@ -471,27 +547,26 @@ def _styled_group() -> dict:
             "serves": ["wallpaper", "dark-glass"],
             "styles": ["rune", "badge"],
             "surface_styles": {"wallpaper": "rune", "dark-glass": "badge"},
-            "color_mappings": {"COLOR_FOREGROUND": "on_backdrop"},
             "variants": [
                 {
                     "name": "on-rune",
                     "state": "on",
                     "style": "rune",
-                    "template": "b/on-rune/rune/icon.svg",
+                    "template": "b/on/rune/icon.svg",
                     "output": "b-on-rune.svg",
                 },
                 {
                     "name": "off-rune",
                     "state": "off",
                     "style": "rune",
-                    "template": "b/off-rune/rune/icon.svg",
+                    "template": "b/off/rune/icon.svg",
                     "output": "b-off-rune.svg",
                 },
                 {
                     "name": "on-badge",
                     "state": "on",
                     "style": "badge",
-                    "template": "b/on-badge/badge/icon.svg",
+                    "template": "b/on/badge/icon.svg",
                     "output": "b-on-badge.svg",
                 },
             ],
@@ -547,6 +622,56 @@ def test_gate_notes_an_orphan_template_without_failing(tmp_path, monkeypatch) ->
     errors, notes = _run_gate(tmp_path, monkeypatch, groups)
     assert errors == []
     assert any("referenced by no variant" in note for note in notes), notes
+
+
+# --------------------------------------------------------------------------- #
+# The categories taxonomy
+# --------------------------------------------------------------------------- #
+
+
+def test_gate_rejects_an_uncategorized_group(tmp_path, monkeypatch) -> None:
+    groups = _with_wlogout(_base_group())
+    categories = [{"name": "Test", "groups": ["wlogout"]}]
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups, categories)
+    assert any("group(s) have no category" in e for e in errors), errors
+
+
+def test_gate_rejects_an_unknown_group_in_a_category(tmp_path, monkeypatch) -> None:
+    groups = _with_wlogout(_base_group())
+    categories = [
+        {"name": "Test", "groups": list(groups) + ["ghost"]},
+    ]
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups, categories)
+    assert any("'ghost' is not a group" in e for e in errors), errors
+
+
+def test_gate_rejects_a_group_on_two_shelves(tmp_path, monkeypatch) -> None:
+    groups = _with_wlogout(_base_group())
+    categories = [
+        {"name": "Test", "groups": list(groups)},
+        {"name": "Other", "groups": ["g"]},
+    ]
+    errors, _notes = _run_gate(tmp_path, monkeypatch, groups, categories)
+    assert any("already appears in category" in e for e in errors), errors
+
+
+def test_gate_rejects_a_missing_categories_file(tmp_path, monkeypatch) -> None:
+    groups = _with_wlogout(_base_group())
+    _write_corpus(tmp_path, groups)
+    (tmp_path / "icons" / "mappings" / "categories.yaml").unlink()
+    real_parse = validate_icons.parse_yaml_subset
+
+    def fake_parse(text: str, source: str):
+        if source == validate_icons.MANIFEST:
+            return deepcopy(groups)
+        return real_parse(text, source)
+
+    monkeypatch.setattr(validate_icons, "parse_yaml_subset", fake_parse)
+    errors: list[str] = []
+    validate_icons.check_mappings(
+        tmp_path, {"COLOR_FOREGROUND": "on_backdrop"}, {"on_surface"}, [], errors, []
+    )
+    assert any("categories.yaml: missing" in e for e in errors), errors
 
 
 # --------------------------------------------------------------------------- #

@@ -1,24 +1,131 @@
 # Icons manifest — semantic role migration (REQ-008)
 
-> **schema_major 2 note (REQ-149).** This document remains the reviewed record for
-> the role and surface decision of every *name* in `icons.yaml`; `make validate-icons`
-> still requires every live group and variant name to appear here. It is a historical
-> approval record, so the 12 `system-*` rows it describes are **retired** in
-> `schema_major 2`: the group-level `serves` surface dimension replaces them, and the
-> surface class of a row is now `surface` + `serves` on its group instead of a
-> duplicate row. The role names and the surface classes below are unchanged; the
-> row-level tables keep the BEFORE picture they were approved against.
->
-> **REQ-150 note (styles, not groups).** The `bluetooth` category now carries the
-> panel's badge drawing as a second STYLE (`styles: [rune, badge]`) instead of
-> living only in `settings-panel`; `surface_styles` says which style a surface
-> renders (today: bar `rune`, panel `badge`), and any declared style may be
-> selected on any served surface. `bluetooth-on-badge` / `bluetooth-off-badge` are
-> the `settings-panel`/`bluetooth` + `bluetooth-off` rows re-approached through
-> that category, so their role and ink rows below are the SAME decisions, not
-> new ones (`primary` on, `on_surface` off). The rows carry no row-level `surface`
-> since v1.1.1: the badge style is served on every surface of the group, with the
-> same ink pins.
+## v1.5.0 family corpus — reviewed inventory (2026-12-02)
+
+The family-shaped corpus (REQ-149 consumer-manifest program, design §7) is the
+current reviewed record. One group per icon concept; a row is one state x style;
+the canonical path is `<group>/<state>/<style>/icon.svg`. **No group or variant
+pins an ink token** (`COLOR_FOREGROUND` / `COLOR_JOIN`): the surface owns the
+ink and the runtime bakes `wallpaper -> on_backdrop`, `dark-glass`/`solid` ->
+`on_surface`. The role column below names only the author paint (accents,
+crosses, badge containers, on-container ink for self-painted discs) and the
+`OPACITY_*` params; the ink token is deliberately absent. The older tables in
+this document are the historical REQ-008 approval record for names that
+survived; retired rows are called out in the change log.
+
+| Group | Surface / serves | Styles | Variant | State | Style | Author roles / params | Artifact |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `app-icons` | `dark-glass` / dark-glass | — | `generic` | `generic` | `default` | — | `app-icon-generic.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `google-chrome` | `google-chrome` | `default` | — | `app-icon-google-chrome.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `chromium` | `chromium` | `default` | — | `app-icon-chromium.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `brave-browser` | `brave-browser` | `default` | — | `app-icon-brave-browser.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `firefox` | `firefox` | `default` | — | `app-icon-firefox.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `spotify` | `spotify` | `default` | — | `app-icon-spotify.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `tidal-hifi` | `tidal-hifi` | `default` | — | `app-icon-tidal-hifi.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `whatsapp` | `whatsapp` | `default` | — | `app-icon-whatsapp.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `youtube` | `youtube` | `default` | — | `app-icon-youtube.svg` |
+| `app-icons` | `dark-glass` / dark-glass | — | `youtube-music` | `youtube-music` | `default` | — | `app-icon-youtube-music.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-0` | `discharging-0` | `default` | COLOR_ACCENT=primary | `battery-0.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-25` | `discharging-25` | `default` | COLOR_ACCENT=primary | `battery-25.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-50` | `discharging-50` | `default` | COLOR_ACCENT=primary | `battery-50.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-75` | `discharging-75` | `default` | COLOR_ACCENT=primary | `battery-75.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-100` | `discharging-100` | `default` | COLOR_ACCENT=primary | `battery-100.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-0-charging` | `charging-0` | `default` | COLOR_ACCENT=primary | `battery-0-charging.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-25-charging` | `charging-25` | `default` | COLOR_ACCENT=primary | `battery-25-charging.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-50-charging` | `charging-50` | `default` | COLOR_ACCENT=primary | `battery-50-charging.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-75-charging` | `charging-75` | `default` | COLOR_ACCENT=primary | `battery-75-charging.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `battery-100-charging` | `charging-100` | `default` | COLOR_ACCENT=primary | `battery-100-charging.svg` |
+| `battery` | `wallpaper` / wallpaper, dark-glass | — | `plugged` | `plugged` | `default` | COLOR_ACCENT=primary | `plugged.svg` |
+| `bluetooth` | `wallpaper` / wallpaper, dark-glass | rune, badge | `bluetooth-on` | `bluetooth-on` | `rune` | — | `bluetooth-on.svg` |
+| `bluetooth` | `wallpaper` / wallpaper, dark-glass | rune, badge | `bluetooth-off` | `bluetooth-off` | `rune` | — | `bluetooth-off.svg` |
+| `bluetooth` | `wallpaper` / wallpaper, dark-glass | rune, badge | `bluetooth-on-badge` | `bluetooth-on` | `badge` | — | `bluetooth-on-badge.svg` |
+| `bluetooth` | `wallpaper` / wallpaper, dark-glass | rune, badge | `bluetooth-off-badge` | `bluetooth-off` | `badge` | — | `bluetooth-off-badge.svg` |
+| `bluetooth-signal` | `dark-glass` / dark-glass | badge | `full` | `full` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_BAR_1=1, OPACITY_BAR_2=1, OPACITY_BAR_3=1, OPACITY_BAR_4=1 | `settings-panel-bluetooth-signal-full.svg` |
+| `bluetooth-signal` | `dark-glass` / dark-glass | badge | `good` | `good` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_BAR_1=0.5, OPACITY_BAR_2=1, OPACITY_BAR_3=1, OPACITY_BAR_4=1 | `settings-panel-bluetooth-signal-good.svg` |
+| `bluetooth-signal` | `dark-glass` / dark-glass | badge | `medium` | `medium` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_BAR_1=0.5, OPACITY_BAR_2=0.5, OPACITY_BAR_3=1, OPACITY_BAR_4=1 | `settings-panel-bluetooth-signal-medium.svg` |
+| `bluetooth-signal` | `dark-glass` / dark-glass | badge | `low` | `low` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_BAR_1=0.5, OPACITY_BAR_2=0.5, OPACITY_BAR_3=0.5, OPACITY_BAR_4=1 | `settings-panel-bluetooth-signal-low.svg` |
+| `brightness` | `wallpaper` / wallpaper, dark-glass | — | `default` | `default` | `default` | — | `brightness.svg` |
+| `btop` | `wallpaper` / wallpaper | — | `btop` | `btop` | `default` | — | `btop.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `camera` | `camera` | `default` | COLOR_ACCENT=primary | `capture-tool-camera.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `video` | `video` | `default` | COLOR_ACCENT=primary | `capture-tool-video.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `region` | `region` | `default` | COLOR_ACCENT=primary | `capture-tool-region.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `monitor` | `monitor` | `default` | COLOR_ACCENT=primary | `capture-tool-monitor.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `window` | `window` | `default` | COLOR_ACCENT=primary | `capture-tool-window.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `clipboard` | `clipboard` | `default` | COLOR_ACCENT=primary | `capture-tool-clipboard.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `save` | `save` | `default` | COLOR_ACCENT=primary | `capture-tool-save.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `speaker` | `speaker` | `default` | COLOR_ACCENT=primary | `capture-tool-speaker.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `mic` | `mic` | `default` | COLOR_ACCENT=primary | `capture-tool-mic.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `info` | `info` | `default` | COLOR_ACCENT=primary | `capture-tool-info.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `warning` | `warning` | `default` | COLOR_ACCENT=primary | `capture-tool-warning.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `pause` | `pause` | `default` | COLOR_ACCENT=primary | `capture-tool-pause.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `play` | `play` | `default` | COLOR_ACCENT=primary | `capture-tool-play.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `stop` | `stop` | `default` | COLOR_ACCENT=primary | `capture-tool-stop.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `camera-accent` | `camera-accent` | `default` | COLOR_ACCENT=primary | `capture-tool-camera-accent.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `video-accent` | `video-accent` | `default` | COLOR_ACCENT=primary | `capture-tool-video-accent.svg` |
+| `capture-tool` | `dark-glass` / dark-glass | — | `warning-caution` | `warning-caution` | `default` | COLOR_ACCENT=primary | `capture-tool-warning-caution.svg` |
+| `email-client` | `wallpaper` / wallpaper | — | `email-client` | `email-client` | `default` | — | `email-client.svg` |
+| `ethernet` | `wallpaper` / wallpaper | bare | `connected` | `connected` | `bare` | COLOR_CROSS=error, COLOR_WARNING=tertiary | `ethernet-connected-default.svg` |
+| `ethernet` | `wallpaper` / wallpaper | bare | `no-internet` | `no-internet` | `bare` | COLOR_CROSS=error, COLOR_WARNING=tertiary | `ethernet-no-internet-default.svg` |
+| `ethernet` | `wallpaper` / wallpaper | bare | `not-connected` | `not-connected` | `bare` | COLOR_CROSS=error, COLOR_WARNING=tertiary | `ethernet-not-connected-default.svg` |
+| `hyprmod` | `dark-glass` / dark-glass | — | `hyprmod` | `hyprmod` | `default` | — | `settings-panel-hyprmod.svg` |
+| `info` | `dark-glass` / dark-glass | — | `info-caution` | `info-caution` | `default` | — | `settings-panel-info-caution.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `shuffle` | `shuffle` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-controls-shuffle.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `shuffle-active` | `shuffle-active` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-controls-shuffle-active.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `repeat` | `repeat` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-controls-repeat.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `repeat-once` | `repeat-once` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-controls-repeat-once.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `repeat-off` | `repeat-off` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-controls-repeat-off.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `previous` | `previous` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-previous.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `next` | `next` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-next.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `play` | `play` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-play.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `pause` | `pause` | `bare` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-pause.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `play-filled` | `play` | `filled` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-panel-play.svg` |
+| `media` | `dark-glass` / wallpaper, dark-glass | bare, filled | `pause-filled` | `pause` | `filled` | COLOR_BACKGROUND=primary, COLOR_ON_PRIMARY=on_primary | `media-transport-panel-pause.svg` |
+| `microphone` | `wallpaper` / wallpaper, dark-glass | — | `mic-on` | `microphone-mic-on` | `default` | — | `microphone-mic-on.svg` |
+| `microphone` | `wallpaper` / wallpaper, dark-glass | — | `mic-off` | `microphone-mic-off` | `default` | — | `microphone-mic-off.svg` |
+| `password` | `dark-glass` / dark-glass | — | `password-show` | `password-show` | `default` | — | `settings-panel-password-show.svg` |
+| `password` | `dark-glass` / dark-glass | — | `password-hide` | `password-hide` | `default` | — | `settings-panel-password-hide.svg` |
+| `power-menu` | `wallpaper` / wallpaper, solid | — | `power-menu-default` | `default` | `default` | COLOR_BACKGROUND=primary_container, COLOR_SECONDARY=secondary, COLOR_ACCENT=primary, COLOR_ON_PRIMARY_CONTAINER=on_primary_container | `power-menu-default.svg` |
+| `power-menu` | `wallpaper` / wallpaper, solid | — | `power-menu-modern-gradient` | `power-menu-modern-gradient` | `default` | COLOR_BACKGROUND=primary_container, COLOR_SECONDARY=secondary, COLOR_ACCENT=primary, COLOR_ON_PRIMARY_CONTAINER=on_primary_container | `power-menu-modern-gradient.svg` |
+| `power-menu` | `wallpaper` / wallpaper, solid | — | `power-menu-modern-with-background` | `power-menu-modern-with-background` | `default` | COLOR_BACKGROUND=primary_container, COLOR_SECONDARY=secondary, COLOR_ACCENT=primary, COLOR_ON_PRIMARY_CONTAINER=on_primary_container | `power-menu-modern-with-background.svg` |
+| `power-mode` | `dark-glass` / dark-glass | — | `powersave` | `power-mode-powersave` | `default` | — | `power-mode-powersave.svg` |
+| `power-mode` | `dark-glass` / dark-glass | — | `balanced` | `power-mode-balanced` | `default` | — | `power-mode-balanced.svg` |
+| `power-mode` | `dark-glass` / dark-glass | — | `performance` | `power-mode-performance` | `default` | — | `power-mode-performance.svg` |
+| `settings` | `wallpaper` / wallpaper, dark-glass | — | `default` | `default` | `default` | — | `status-bar-settings.svg` |
+| `thunderbird` | `wallpaper` / wallpaper | — | `thunderbird` | `thunderbird` | `default` | — | `thunderbird.svg` |
+| `tray` | `wallpaper` / wallpaper | — | `tidal` | `tidal` | `default` | — | `tray-tidal.svg` |
+| `ui` | `solid` / solid | — | `search` | `search` | `default` | COLOR_ACCENT=primary | `ui-search.svg` |
+| `ui` | `solid` / solid | — | `text` | `text` | `default` | COLOR_ACCENT=primary | `ui-text.svg` |
+| `ui` | `solid` / solid | — | `image` | `image` | `default` | COLOR_ACCENT=primary | `ui-image.svg` |
+| `ui` | `solid` / solid | — | `link` | `link` | `default` | COLOR_ACCENT=primary | `ui-link.svg` |
+| `ui` | `solid` / solid | — | `code` | `code` | `default` | COLOR_ACCENT=primary | `ui-code.svg` |
+| `ui` | `solid` / solid | — | `color` | `color` | `default` | COLOR_ACCENT=primary | `ui-color.svg` |
+| `ui` | `solid` / solid | — | `emoji` | `emoji` | `default` | COLOR_ACCENT=primary | `ui-emoji.svg` |
+| `volume` | `wallpaper` / wallpaper, dark-glass | — | `muted` | `volume-muted` | `default` | OPACITY_ARC_1=1 | `volume-muted.svg` |
+| `volume` | `wallpaper` / wallpaper, dark-glass | — | `lowest` | `volume-lowest` | `default` | OPACITY_ARC_1=1 | `volume-lowest.svg` |
+| `volume` | `wallpaper` / wallpaper, dark-glass | — | `low` | `volume-low` | `default` | OPACITY_ARC_1=1 | `volume-low.svg` |
+| `volume` | `wallpaper` / wallpaper, dark-glass | — | `medium` | `volume-medium` | `default` | OPACITY_ARC_1=0.5 | `volume-medium.svg` |
+| `volume` | `wallpaper` / wallpaper, dark-glass | — | `max` | `volume-max` | `default` | OPACITY_ARC_1=1 | `volume-max.svg` |
+| `wallpaper-progress` | `dark-glass` / dark-glass | — | `picture` | `picture` | `default` | — | `wallpaper-progress-picture.svg` |
+| `wallpaper-progress` | `dark-glass` / dark-glass | — | `check-circle` | `check-circle` | `default` | — | `wallpaper-progress-check-circle.svg` |
+| `wallpaper-selector` | `wallpaper` / wallpaper | — | `wallpaper-selector` | `wallpaper-selector` | `default` | — | `wallpaper-selector.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `full` | `full` | `bare` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=1, OPACITY_ARC_2=1, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `wifi-full-default.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `high` | `high` | `bare` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=1, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `wifi-high-default.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `medium` | `medium` | `bare` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=0.5, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `wifi-medium-default.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `low` | `low` | `bare` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=0.5, OPACITY_ARC_3=0.5, OPACITY_ARC_4=1 | `wifi-low-default.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `full-badge` | `full` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=1, OPACITY_ARC_2=1, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `settings-panel-wifi-signal-full.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `high-badge` | `high` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=1, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `settings-panel-wifi-signal-good.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `medium-badge` | `medium` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=0.5, OPACITY_ARC_3=1, OPACITY_ARC_4=1 | `settings-panel-wifi-signal-medium.svg` |
+| `wifi` | `wallpaper` / wallpaper, dark-glass | bare, badge | `low-badge` | `low` | `badge` | COLOR_BACKGROUND=surface_container_high, OPACITY_ARC_1=0.5, OPACITY_ARC_2=0.5, OPACITY_ARC_3=0.5, OPACITY_ARC_4=1 | `settings-panel-wifi-signal-low.svg` |
+| `wifi-radio` | `dark-glass` / dark-glass | badge | `wifi` | `wifi` | `badge` | — | `settings-panel-wifi.svg` |
+| `wifi-radio` | `dark-glass` / dark-glass | badge | `wifi-off` | `wifi-off` | `badge` | — | `settings-panel-wifi-off.svg` |
+| `wifi-status` | `wallpaper` / wallpaper | bare | `no-internet` | `no-internet` | `bare` | COLOR_CROSS=error | `wifi-no-internet-default.svg` |
+| `wifi-status` | `wallpaper` / wallpaper | bare | `not-connected` | `not-connected` | `bare` | COLOR_CROSS=error | `wifi-not-connected-default.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `hibernate` | `hibernate` | `default` | — | `hibernate.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `lock` | `lock` | `default` | — | `lock.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `logout` | `logout` | `default` | — | `logout.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `reboot` | `reboot` | `default` | — | `reboot.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `shutdown` | `shutdown` | `default` | — | `shutdown.svg` |
+| `wlogout` | `wallpaper` / wallpaper | — | `suspend` | `suspend` | `default` | — | `suspend.svg` |
 
 **Status: APPROVED and APPLIED in Phase B (2026-10-30).** The user approved all ten
 judgment calls and every table row exactly as proposed; `icons.yaml` and
@@ -31,7 +138,7 @@ semantic role and one surface class for every placeholder in
 `icons/mappings/icons.yaml`, plus the role vocabulary (`vocabulary.json`) and the
 validator that holds Phase B to it.
 
-Scope of the proposal: **23 groups, 132 variants** — 28 group-level token rows,
+Historical REQ-008 scope (superseded by the v1.5.0 inventory above): **23 groups, 132 variants** — 28 group-level token rows,
 38 variant-level override rows, 4 `defaults.yaml` rows, covering every placeholder
 occurrence across the 132 variants (the complete inventory is the last table).
 

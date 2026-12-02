@@ -9,9 +9,10 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      group's template root (`templates/<template_dir>`, default `.`), not to the
      mapping file's directory. A stale entry here is otherwise discovered at render
      time on a user's machine, never at release time. Every row owns its file at
-     `<group>/<variant>/<style>/icon.svg`: a drawing shared by several rows is
-     materialized as byte-identical copies, so no template path is shared by two
-     rows and no SVG sits outside a group directory.
+     `<group>/<state>/<style>/icon.svg` (`style` is `default` when the group has
+     no style axis): a drawing shared by several rows is materialized as
+     byte-identical copies, so no template path is shared by two rows and no SVG
+     sits outside a group directory.
 
   2. EVERY PLACEHOLDER IS DECLARED, AND TYPED. Each token used by a template the
      mapping renders must be declared for that group: in `mappings/defaults.yaml`
@@ -19,8 +20,7 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      `color_mappings` / variant `color_mappings`. This mirrors the consumer's merge
      order (defaults < group < variant). Only two families exist:
 
-       - `{{COLOR_*}}` -> a role declared in `mappings/vocabulary.json`, or a
-         `#rrggbb` literal;
+       - `{{COLOR_*}}` -> a role declared in `mappings/vocabulary.json`;
        - `{{OPACITY_*}}` -> a numeric literal in [0, 1].
 
      Any other token name is invalid, and a value outside its family's value space
@@ -33,13 +33,15 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      group; `output` is a bare file name (no path separators, no `..`, no
      placeholder) and is unique within its group AND across the whole map; a
      `template` may not escape the templates root and must be the row's canonical
-     `<group>/<variant>/<style>/icon.svg`. Group/variant/`bar_mappings` entries
-     reject unknown keys. A group declares its default `surface`, the surfaces it
-     `serves`, and the `styles` axis; a styled group's rows each declare an
-     explicit `style` (missing fails), `(state, style)` is unique, and
-     `bar_mappings` carries a non-empty string `widget`, a positive integer
-     `icon_size` when present, and a `states` table whose keys are strings and
-     whose values name live variants that draw that state. `surface_styles` --
+     `<group>/<state>/<style>/icon.svg` (`style` is `default` when the group has
+     no style axis). No template path may be shared by two rows. Group/variant/
+     `bar_mappings` entries reject unknown keys. A group declares its default
+     `surface`, the surfaces it `serves`, and the `styles` axis; a styled group's
+     rows each declare an explicit `style` (missing fails), `(state, style)` is
+     unique, every declared style owns at least one row, and `bar_mappings`
+     carries a non-empty string `widget`, a positive integer `icon_size` when
+     present, and a `states` table whose keys are strings and whose values name
+     live variants that draw that state. `surface_styles` --
      the surface -> style map that lets ONE category carry several drawings (the
      bar's rune and the panel's badge) -- is legal only on a styled group: its
      keys are surfaces the group serves and its values are declared styles; the
@@ -50,19 +52,25 @@ WHAT THIS GATE PROVES, and why each part is separate (schema_major 2, REQ-149):
      else its name) equals the table key, and a row that declares `state:` must
      be addressable. A row with no `state:` is outside the bar vocabulary.
 
-  5. THE SURFACE-INK CONTRACT. For every surface a row renders on: wallpaper ink
-     must be `on_backdrop`; dark-glass/solid ink must be in the on-surface family
-     when the row does not pin it (a pin is a genuine tint). This is the rule that
-     retires the `system-*` duplicate rows: one row renders per surface.
+  5. THE SURFACE OWNS THE INK. No group or variant may pin
+     `COLOR_FOREGROUND`/`COLOR_JOIN`: `defaults.yaml` carries the token, and the
+     runtime bakes the surface's role into it per render (`wallpaper` ->
+     `on_backdrop`, `dark-glass`/`solid` -> `on_surface`). A pin at group or
+     variant level is a second ink authority and fails. Other COLOR_* roles are
+     the icon author's paint and stay allowed.
 
-  6. ONE MANIFEST, ONE VOCABULARY. `icons/mappings/` holds exactly `icons.yaml`
-     (the group map) and `defaults.yaml` (the COLOR_* vocabulary). A second
-     `*.yaml` there is a contract violation: the consumer loads ONE mapping file,
-     so a per-group split is a second source of truth that drifts by construction.
+  6. ONE MANIFEST, ONE VOCABULARY, ONE TAXONOMY. `icons/mappings/` holds exactly
+     `icons.yaml` (the group map), `defaults.yaml` (the COLOR_* vocabulary) and
+     `categories.yaml` (the display taxonomy). Any other `*.yaml` is a contract
+     violation: the consumer loads ONE mapping file, so a per-group split is a
+     second source of truth that drifts by construction. `categories.yaml` is not
+     a mapping: every group appears in exactly one category, every named group
+     exists, and no group is silently uncategorized.
 
-  7. EVERY COLOR VALUE IS A DECLARED ROLE (or a `#rrggbb` literal). Legacy `colorN`
-     carrier indices and producer aliases (`foreground`, `accent`, `accent-muted`,
-     `warning`) are rejected. The single exception is `phase_a_legacy_baseline` in
+  7. EVERY COLOR VALUE IS A DECLARED ROLE. Legacy `colorN` carrier indices, literal
+     `#rrggbb` values and producer aliases (`foreground`, `accent`,
+     `accent-muted`, `warning`) are rejected: the skin is the only colour
+     authority. The single exception is `phase_a_legacy_baseline` in
      `vocabulary.json`: an exact, shrink-only list of pins a role migration has not
      converted yet. An entry that no longer matches a live pin fails.
 
@@ -110,7 +118,8 @@ MANIFEST = "icons/mappings/icons.yaml"
 DEFAULTS = "icons/mappings/defaults.yaml"
 VOCABULARY = "icons/mappings/vocabulary.json"
 PROPOSAL = "icons/mappings/ROLE-MIGRATION.md"
-VOCABULARY_FILES = ("icons.yaml", "defaults.yaml")
+CATEGORIES = "icons/mappings/categories.yaml"
+MAPPING_FILES = ("icons.yaml", "defaults.yaml", "categories.yaml")
 SURFACES = ("wallpaper", "dark-glass", "solid")
 EXPECTED_SCHEMA_MAJOR = 2
 INK_TOKENS = ("COLOR_FOREGROUND", "COLOR_JOIN")
@@ -153,6 +162,7 @@ STRICT_TOKEN = re.compile(r"\{\{((?:COLOR|OPACITY)_[A-Z0-9_]+)\}\}")
 COLOR_NAME = re.compile(r"^COLOR_[A-Z0-9_]+$")
 OPACITY_NAME = re.compile(r"^OPACITY_[A-Z0-9_]+$")
 HEX_LITERAL = re.compile(r"^#[0-9a-fA-F]{6}$")
+HEX_PAINT_ATTR = re.compile(r'(?:fill|stroke|stop-color)="#[0-9a-fA-F]{3,8}"')
 # Exactly the numeric grammar the ITR substitution accepts, so a value this gate
 # passes cannot be rejected by the renderer later.
 NUMERIC_LITERAL = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
@@ -411,6 +421,7 @@ def load_schema(root: Path, errors: list[str]) -> None:
         ("defaults", DEFAULTS),
         ("vocabulary", VOCABULARY),
         ("role_proposal", PROPOSAL),
+        ("categories", CATEGORIES),
     ):
         if paths.get(key) != expected:
             errors.append(
@@ -586,16 +597,21 @@ def _check_token_value(
         return
     if not isinstance(value, str) or not value:
         errors.append(
-            f"{where}: {token!r} must map to a non-empty palette role or a #rrggbb "
-            f"literal, got {value!r} -- a colour is not a number"
+            f"{where}: {token!r} must map to a non-empty palette role, got {value!r} "
+            f"-- a colour is not a number"
         )
         return
     if HEX_LITERAL.match(value):
+        errors.append(
+            f"{where}: {token!r} maps to the literal {value!r}; literal colours are "
+            f"forbidden -- the skin is the only colour authority, so use a role "
+            f"declared in {VOCABULARY}"
+        )
         return
     if NUMERIC_LITERAL.match(value):
         errors.append(
             f"{where}: {token!r} maps to the number {value!r} -- a colour is not a "
-            f"number; use a role or a #rrggbb literal"
+            f"number; use a role declared in {VOCABULARY}"
         )
         return
     if value in roles:
@@ -612,8 +628,8 @@ def _check_token_value(
         )
     errors.append(
         f"{where}: {token!r} maps to {value!r}, which is not a declared role in "
-        f"{VOCABULARY}, not a #rrggbb literal, and not an exact "
-        f"`phase_a_legacy_baseline` entry{hint}. Use a semantic role "
+        f"{VOCABULARY}, and not an exact `phase_a_legacy_baseline` entry{hint}. "
+        f"Use a semantic role "
         f"(on_backdrop / on_surface / primary / tertiary / error, ...)"
     )
 
@@ -640,6 +656,13 @@ def _check_token_map(
             errors.append(
                 f"{where}: {name!r} is not a token name -- the grammar is "
                 f"`COLOR_[A-Z0-9_]+` or `OPACITY_[A-Z0-9_]+`"
+            )
+            continue
+        if name in INK_TOKENS:
+            errors.append(
+                f"{where}: {name!r} is an ink pin -- the surface owns the ink, so a "
+                f"group or variant must not pin it. Leave the token to {DEFAULTS}; "
+                f"the runtime bakes the surface role per render"
             )
             continue
         _check_token_value(
@@ -726,6 +749,90 @@ def check_wlogout_artifacts(
     return len(references)
 
 
+
+def check_categories(root: Path, data: dict, errors: list[str]) -> int:
+    """Validate the display taxonomy against the group map.
+
+    A category is display-only: it carries a name and references group names. The
+    rule is a partition -- every group exists, no group appears twice, and no
+    group is left unassigned (a `Legacy · unassigned` / `Uncategorized` category
+    is where deliberately kept dead art belongs).
+    """
+    path = root / CATEGORIES
+    if not path.is_file():
+        errors.append(
+            f"{CATEGORIES}: missing -- every group needs a library category"
+        )
+        return 0
+    try:
+        document = parse_yaml_subset(path.read_text(), CATEGORIES)
+    except YamlSubsetError as exc:
+        errors.append(str(exc))
+        return 0
+    unknown_top = sorted(str(key) for key in document if str(key) != "categories")
+    if unknown_top:
+        errors.append(
+            f"{CATEGORIES}: unknown top-level key(s) {unknown_top}; the taxonomy "
+            f"understands exactly `categories`"
+        )
+    categories = document.get("categories")
+    if not isinstance(categories, list) or not categories:
+        errors.append(f"{CATEGORIES}: `categories` must be a non-empty list")
+        return 0
+    assigned: dict[str, str] = {}
+    names: set[str] = set()
+    for index, category in enumerate(categories):
+        where = f"{CATEGORIES}:categories[{index}]"
+        if not isinstance(category, dict):
+            errors.append(f"{where}: a category must be a mapping")
+            continue
+        unknown_keys = sorted(
+            str(key) for key in category if str(key) not in ("name", "groups")
+        )
+        if unknown_keys:
+            errors.append(
+                f"{where}: unknown key(s) {unknown_keys}; a category understands "
+                f"exactly ['groups', 'name']"
+            )
+        name = category.get("name")
+        if not isinstance(name, str) or not name.strip():
+            errors.append(f"{where}: `name` must be a non-empty string")
+            continue
+        if name in names:
+            errors.append(f"{where}: category name {name!r} is declared twice")
+        names.add(name)
+        groups = category.get("groups")
+        if not isinstance(groups, list) or not groups:
+            errors.append(f"{where} ({name}): `groups` must be a non-empty list")
+            continue
+        for group in groups:
+            if not isinstance(group, str) or not group:
+                errors.append(f"{where} ({name}): every group must be a non-empty string")
+                continue
+            if group not in data:
+                errors.append(
+                    f"{where} ({name}): {group!r} is not a group in {MANIFEST}"
+                )
+                continue
+            previous = assigned.get(group)
+            if previous is not None:
+                errors.append(
+                    f"{where} ({name}): group {group!r} already appears in category "
+                    f"{previous!r}; a group has exactly one library shelf"
+                )
+                continue
+            assigned[group] = name
+    missing = sorted(str(group) for group in data if str(group) not in assigned)
+    if missing:
+        errors.append(
+            f"{CATEGORIES}: {len(missing)} group(s) have no category: "
+            + ", ".join(missing)
+            + " -- assign each to a category (or to `Legacy · unassigned` / "
+            "`Uncategorized`)"
+        )
+    return len(categories)
+
+
 def check_mappings(
     root: Path,
     defaults: dict[str, object],
@@ -762,14 +869,14 @@ def check_mappings(
     # truth that drifts (the six retired per-concern files proved it).
     mapping_dir = root / MAPPINGS
     present = sorted(p.name for p in mapping_dir.glob("*.y*ml") if p.is_file())
-    unexpected = [name for name in present if name not in VOCABULARY_FILES]
-    missing = [name for name in VOCABULARY_FILES if name not in present]
+    unexpected = [name for name in present if name not in MAPPING_FILES]
+    missing = [name for name in MAPPING_FILES if name not in present]
     if unexpected:
         errors.append(
             f"{MAPPINGS}/: unexpected mapping file(s) {unexpected} -- this class ships "
-            f"exactly one group map ({MANIFEST}) plus the vocabulary ({DEFAULTS}). The "
-            f"consumer loads ONE mapping file; a per-group split is a second source of "
-            f"truth that drifts by construction"
+            f"exactly one group map ({MANIFEST}), the vocabulary ({DEFAULTS}) and the "
+            f"taxonomy ({CATEGORIES}). The consumer loads ONE mapping file; a "
+            f"per-group split is a second source of truth that drifts by construction"
         )
     if missing:
         errors.append(f"{MAPPINGS}/: missing required file(s) {missing}")
@@ -784,15 +891,16 @@ def check_mappings(
         errors.append(str(exc))
         return {"files": 1, "groups": 0, "variants": 0}
 
+    category_count = check_categories(root, data, errors)
+
     # Every token declared anywhere, for the global SVG rule (a token used by a
     # template must be satisfiable by SOME group; the per-group rule below is the
     # stricter, consumer-accurate one).
     globally_declared: set[str] = set(defaults)
     referenced_paths: set[Path] = set()
+    template_owners: dict[Path, str] = {}
     global_outputs: dict[str, str] = {}
     groups_count = variants_count = 0
-    wallpaper_checked = 0
-    surface_checked = 0
     style_cells_missing = 0
 
     for group_name, entry in data.items():
@@ -915,27 +1023,6 @@ def check_mappings(
         globally_declared |= set(group_tokens)
         declared = set(defaults) | set(group_tokens)
 
-        # The group's own ink pin answers for its default surface. A group that
-        # serves more surfaces derives the rest at render time; the row-level
-        # check below covers every surface a row actually renders on.
-        if group_surface is not None:
-            for ink in INK_TOKENS:
-                if ink not in declared:
-                    continue
-                resolved = group_tokens.get(ink, defaults.get(ink))
-                surface_checked += 1
-                if not ink_satisfies(group_surface, resolved):
-                    expected = (
-                        "on_backdrop"
-                        if group_surface == "wallpaper"
-                        else "a role in the on-surface family (on_*)"
-                    )
-                    errors.append(
-                        f"{rel}:{group_name}: surface is {group_surface!r} but {ink} "
-                        f"resolves to {resolved!r}; a {group_surface} glyph's ink must "
-                        f"be {expected}"
-                    )
-
         template_dir = entry.get("template_dir", ".")
         if not isinstance(template_dir, str) or not template_dir:
             errors.append(
@@ -956,6 +1043,7 @@ def check_mappings(
             continue
         names: set[str] = set()
         cells: set[tuple[str, str]] = set()
+        styles_seen: set[str] = set()
         states_seen: set[str] = set()
         explicit_states: dict[str, str] = {}
         variant_states: dict[str, str] = {}
@@ -1022,6 +1110,7 @@ def check_mappings(
                     f"({state!r}, {style!r}) is already drawn by another variant"
                 )
             cells.add((state, style))
+            styles_seen.add(style)
             variant_states[str(name)] = state
             states_seen.add(state)
 
@@ -1039,8 +1128,6 @@ def check_mappings(
                         f"group's `serves` {serves!r} -- declare the surface dimension "
                         f"on the group instead of a name-convention row"
                     )
-            surface = variant_surface or group_surface
-
             variant_tokens = _check_token_map(
                 f"{group_name}/{name}",
                 f"{where} ({name})",
@@ -1064,30 +1151,6 @@ def check_mappings(
                             f"{where} ({name}): {token!r} pins {value!r}, which is what "
                             f"the row already inherits -- a variant pin is reserved for "
                             f"a genuine tint or param; delete the redundant pin"
-                        )
-
-            # The surface-ink contract for the surface this row renders on. A
-            # variant-level ink pin is an explicit tint and is not re-derived.
-            if surface is not None:
-                for ink in INK_TOKENS:
-                    if ink not in allowed:
-                        continue
-                    if ink in variant_tokens:
-                        continue
-                    resolved = group_tokens.get(ink, defaults.get(ink))
-                    surface_checked += 1
-                    if surface == "wallpaper":
-                        wallpaper_checked += 1
-                    if not ink_satisfies(surface, resolved):
-                        expected = (
-                            "on_backdrop"
-                            if surface == "wallpaper"
-                            else "a role in the on-surface family (on_*)"
-                        )
-                        errors.append(
-                            f"{where} ({name}): surface is {surface!r} but {ink} "
-                            f"resolves to {resolved!r}; a {surface} glyph's ink must "
-                            f"be {expected} (or an explicit variant tint)"
                         )
 
             if not isinstance(output, str) or not output:
@@ -1144,14 +1207,23 @@ def check_mappings(
                 )
                 continue
 
-            referenced_paths.add(template_path.resolve())
-            canonical = f"{group_name}/{name}/{style}/icon.svg"
+            resolved_template = template_path.resolve()
+            previous_owner = template_owners.get(resolved_template)
+            if previous_owner is not None:
+                errors.append(
+                    f"{where} ({name}): `template` {template!r} is also owned by "
+                    f"{previous_owner}; every row owns exactly one file "
+                    f"(materialize a shared drawing as a byte-identical copy)"
+                )
+            template_owners[resolved_template] = f"{group_name}/{name}"
+            referenced_paths.add(resolved_template)
+            canonical = f"{group_name}/{state}/{style}/icon.svg"
             actual = template_path.relative_to(troot).as_posix()
             if actual != canonical:
                 errors.append(
                     f"{where} ({name}): `template` is {actual!r}; the canonical path "
                     f"for this row is {canonical!r} "
-                    f"(<group>/<variant>/<style>/icon.svg)"
+                    f"(<group>/<state>/<style>/icon.svg)"
                 )
             text = template_path.read_text()
             used: set[str] = set()
@@ -1182,6 +1254,15 @@ def check_mappings(
                 f"{group_name}: declared but unused by its templates: "
                 + ", ".join(unused_tokens)
             )
+
+        if styles:
+            empty_styles = [style for style in styles if style not in styles_seen]
+            if empty_styles:
+                errors.append(
+                    f"{rel}:{group_name}: declared style(s) {empty_styles!r} own no "
+                    f"row -- a style is a drawing axis, so every declared style must "
+                    f"have at least one variant"
+                )
 
         # `surface_styles` is a RENDER CHOICE, not a claim about which rows sit
         # where: any declared style may be selected on any served surface, so the
@@ -1328,6 +1409,14 @@ def check_mappings(
             errors.append(f"{svg_rel}: not well-formed XML ({exc})")
             continue
         text = svg.read_text()
+        if top != "app-icons":
+            literal = HEX_PAINT_ATTR.search(text)
+            if literal is not None:
+                errors.append(
+                    f"{svg_rel}: literal paint {literal.group(0)!r} -- the skin is the "
+                    f"only colour authority, so use a COLOR_* role (only the "
+                    f"`app-icons` brand art may carry literal paint)"
+                )
         for match in TOKEN.finditer(text):
             strict = STRICT_TOKEN.fullmatch(match.group(0))
             if strict is None:
@@ -1365,16 +1454,6 @@ def check_mappings(
         notes.append(
             f"{len(baseline)} pin(s) still carry a pre-migration value (Phase A legacy "
             f"baseline); Phase B drives this to 0"
-        )
-    if wallpaper_checked:
-        notes.append(
-            f"{wallpaper_checked} row(s) render on `wallpaper` and were held to "
-            f"`on_backdrop` ink"
-        )
-    if surface_checked:
-        notes.append(
-            f"{surface_checked} surface-ink check(s) passed (wallpaper -> on_backdrop, "
-            f"dark-glass/solid -> on-surface family)"
         )
     if style_cells_missing:
         notes.append(
@@ -1418,6 +1497,7 @@ def check_mappings(
         "svgs": len(all_svgs),
         "baseline_remaining": len(baseline),
         "roles": len(roles),
+        "categories": category_count,
         "wlogout_refs": wlogout_refs,
     }
 
@@ -1441,6 +1521,7 @@ def main() -> int:
         f"groups={counts.get('groups', 0)} variants={counts.get('variants', 0)} "
         f"svgs={counts.get('svgs', 0)} defaults={len(defaults)} "
         f"roles={counts.get('roles', 0)} "
+        f"categories={counts.get('categories', 0)} "
         f"legacy_baseline={counts.get('baseline_remaining', 0)}"
     )
     for note in notes:
@@ -1452,14 +1533,15 @@ def main() -> int:
         return 1
     print(
         "validate-icons: PASS -- one group map (" + MANIFEST + "), every row owns its "
-        f"canonical <group>/<variant>/<style>/icon.svg under {TEMPLATES}/, every "
-        f"COLOR_*/OPACITY_* token is declared and typed, every surface a row renders on "
-        f"satisfies the ink contract, styles/state are consistent (unstyled groups "
-        f"included), `surface_styles` names served surfaces and declared styles and has "
-        f"no state holes, outputs are globally unique, unknown keys are rejected, "
-        f"`bar_mappings` has a widget and a positive icon_size, the wlogout "
-        f"stylesheet names exactly the wlogout group's single-surface artifacts, "
-        f"the proposal names every group and variant, every SVG parses"
+        f"canonical <group>/<state>/<style>/icon.svg under {TEMPLATES}/ (no shared "
+        f"templates), every COLOR_*/OPACITY_* token is declared and typed, no group or "
+        f"variant pins the surface ink, styles/state are consistent (unstyled groups "
+        f"included), every declared style owns a row, `surface_styles` names served "
+        f"surfaces and declared styles and has no state holes, outputs are globally "
+        f"unique, unknown keys are rejected, `bar_mappings` has a widget and a "
+        f"positive icon_size, the wlogout stylesheet names exactly the wlogout "
+        f"group's single-surface artifacts, the taxonomy partitions every group, the "
+        f"proposal names every group and variant, every SVG parses"
     )
     return 0
 

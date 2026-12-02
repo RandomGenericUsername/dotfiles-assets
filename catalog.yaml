@@ -19,7 +19,7 @@
 
 catalog: 1
 repo: dotfiles-assets
-tag: v1.4.1
+tag: v1.5.0
 
 classes:
   icons:
@@ -31,10 +31,10 @@ classes:
     schema: icons/schema.json
     schema_major: 2
     derived_counts:
-      template_dirs: 23
-      svg_files: 132
-      variant_rows: 132
-    contents: "132 SVGs in 23 group directories, one row-owned canonical file per mapping row at <group>/<variant>/<style>/icon.svg (shared drawings are materialized copies); one group map (icons.yaml) plus the group-independent vocabulary (defaults.yaml); schema_major 2's two typed token families (COLOR_* -> declared role or #rrggbb, OPACITY_* -> numeric 0..1), the group surface/serves dimension that replaces the 12 retired system-* rows, the declared styles axis, the optional surface_styles surface -> style map (bluetooth carries the rune and the panel badge as two styles and each surface picks one), and 132 variant rows (canonical-art collapse — one drawing per panel/network/volume ladder plus three single-sourced byte-identical pairs, materialized per row); a declared role vocabulary (vocabulary.json, 50 Material roles + on_backdrop), the reviewed role proposal (ROLE-MIGRATION.md) and the icon corpus tests"
+      template_dirs: 27
+      svg_files: 111
+      variant_rows: 111
+    contents: "111 SVGs in 27 group directories, one row-owned canonical file per mapping row at <group>/<state>/<style>/icon.svg (shared drawings are materialized copies; no template path is shared); one group map (icons.yaml), the group-independent vocabulary (defaults.yaml) and the display taxonomy (categories.yaml, every group on exactly one shelf); schema_major 2's two typed token families (COLOR_* -> declared role only, OPACITY_* -> numeric 0..1), the group surface/serves dimension, the declared styles axis, the optional surface_styles surface -> style map (wifi carries bare/badge and bluetooth carries rune/badge, each surface picking one), and 111 variant rows: the family-shaped corpus (wifi full/high/medium/low; ethernet and wifi-status split out; one settings gear for bar and panel; media merged from the controls/transport/panel groups with bare/filled styles; settings-panel split into wifi/wifi-radio/bluetooth/bluetooth-signal/info/password/hyprmod; dead network bold/rounded and settings-panel signal-* rows retired), no ink pins (COLOR_FOREGROUND/COLOR_JOIN belong to the surface), a declared role vocabulary (vocabulary.json, 50 Material roles + on_backdrop), the reviewed role proposal (ROLE-MIGRATION.md) and the icon corpus tests"
   templates:
     dir: templates
     subdirs:

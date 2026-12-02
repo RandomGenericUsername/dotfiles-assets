@@ -1,3 +1,53 @@
+## 1.5.0 — the family-shaped corpus: one group per concept, no ink pins
+
+- **The icon corpus is family-shaped (REQ-149 §7).** `icons.yaml` now has
+  **27 groups / 111 rows** (from 23 / 132), one group per icon concept, a state
+  vocabulary for the drawings, and styles only where there is a second drawing:
+  - `wifi` — `full/high/medium/low` × `bare/badge`, serving wallpaper and
+    dark-glass with `surface_styles {wallpaper: bare, dark-glass: badge}`. The
+    panel's `good` and the bar's `high` unify on `high`; every badge background is
+    `surface_container_high` (the `full` accent is gone).
+  - `ethernet` (`connected/no-internet/not-connected`, `bare`, wallpaper) and
+    `wifi-status` (`no-internet/not-connected`, `bare`, wallpaper) are separate
+    bar-only families; `network` is retired.
+  - `settings` is one gear group serving both surfaces; the duplicate
+    `settings-panel/settings` row is gone.
+  - `bluetooth` keeps `rune`/`badge` styles; the panel's `settings-panel/bluetooth*`
+    rows are the badge style and are removed as duplicates.
+  - `bluetooth-signal` is its own `badge` strength family with
+    `surface_container_high` for all four levels.
+  - `media` merges `media-controls` + `media-transport` + `media-transport-panel`
+    into one family with `bare`/`filled` styles; the slot chooses the style (no
+    `surface_styles`); `play`/`pause` carry both drawings.
+  - `settings-panel` is split into `settings`, `wifi`, `wifi-radio` (the panel's
+    badge on/off glyph), `bluetooth`, `bluetooth-signal`, `info`, `password` and
+    `hyprmod`; the dead `signal-*` rows are retired.
+  - `email-client` and `wallpaper-selector` stay as `Legacy · unassigned` art.
+- **Canonical paths use the state.** Every row lives at
+  `<group>/<state>/<style>/icon.svg` (`style` is `default` when the group has no
+  style axis). 57 files moved, 54 already matched, 21 rows retired; the tree is
+  **111 files for 111 rows**, with zero shared template paths.
+- **The surface owns the ink.** No group or variant pins `COLOR_FOREGROUND` /
+  `COLOR_JOIN`; `defaults.yaml` carries the token and the runtime bakes
+  `wallpaper -> on_backdrop`, `dark-glass`/`solid -> on_surface`. The two drawings
+  that paint their own filled container (`media` filled play/pause and
+  `power-menu-modern-with-background`) keep the on-container ink as an AUTHOR role
+  (`COLOR_ON_PRIMARY` / `COLOR_ON_PRIMARY_CONTAINER`), not as an ink pin. The gate
+  rejects ink pins and literal `#rrggbb` paint (the `app-icons` brand templates
+  remain the documented literal-paint exception).
+- **`icons/mappings/categories.yaml` is the library taxonomy.** Audio,
+  Connectivity, Power, System, Launchers, Interface, Feedback and
+  `Legacy · unassigned`; the gate proves every group appears in exactly one
+  category and no category names a missing group.
+- **`validate-icons` grows the family checks.** State-based canonical paths, no
+  shared templates, reject foreground/join pins, roles-only colours, every
+  declared style owns a row, and the categories partition. `test-icons` (47 tests)
+  drives each negative through the validator. `schema.json`, `README`,
+  `ROLE-MIGRATION` and the catalog's derived counts (27 / 111 / 111) move with it.
+- **MINOR, `schema_major` stays 2.** No contract version bump; consumers must
+  regenerate their vendored `icons.json` from this tag (the platform/bar copies
+  are projections, not sources).
+
 ## 1.4.1 — wlogout's icon filenames are now a gated contract
 
 - **`templates/wlogout/style.css.tpl` and the `wlogout` icon group are checked

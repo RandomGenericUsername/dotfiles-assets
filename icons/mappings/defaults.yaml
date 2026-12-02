@@ -16,6 +16,9 @@
 #   3. Variant.color_mappings (per-variant override, highest priority)
 
 defaults:
+  # The ink token: templates declare it, the corpus never pins it at group or
+  # variant level, and the runtime bakes the surface role per render
+  # (wallpaper -> on_backdrop, dark-glass/solid -> on_surface).
   COLOR_FOREGROUND: on_surface
   COLOR_BACKGROUND: surface
   COLOR_SECONDARY: secondary

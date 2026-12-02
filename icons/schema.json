@@ -2,23 +2,24 @@
   "$comment": "The icons contract. This file is data, not a JSON Schema meta-schema: it states the shape the consumer relies on and the token/value rules, so a mapping entry and a template can be checked against a written contract instead of against a renderer's behaviour. `schema_major` is the consumer-compatibility version (spine AD-12) and moves independently of the repo tag; raising it requires a MAJOR tag, and the validator that implements a version is bumped in the same commit as this file.",
   "schema_major": 2,
   "contract": "icons",
-  "status": "populated (schema_major 2, v1.4.1)",
+  "status": "populated (schema_major 2, v1.5.0)",
   "paths": {
     "templates_root": "icons/templates",
     "mappings_root": "icons/mappings",
     "defaults": "icons/mappings/defaults.yaml",
     "vocabulary": "icons/mappings/vocabulary.json",
     "role_proposal": "icons/mappings/ROLE-MIGRATION.md",
-    "note": "Both roots are repo-local and relative to this repository's root. This file names no deployment path and no consumer destination (spine AD-2/AD-6). `vocabulary.json` is the role vocabulary of record and `ROLE-MIGRATION.md` the reviewed role proposal; neither is a mapping file and neither is loaded by a consumer."
+    "note": "Both roots are repo-local and relative to this repository's root. This file names no deployment path and no consumer destination (spine AD-2/AD-6). `vocabulary.json` is the role vocabulary of record, `ROLE-MIGRATION.md` the reviewed role proposal and `categories.yaml` the display taxonomy; none of them is a group mapping and none is loaded as one.",
+    "categories": "icons/mappings/categories.yaml"
   },
   "token_families": {
     "description": "The ONLY two placeholder families. A token's family is carried by its name, and its value space follows from the family: a colour role is NOT a number and an opacity is NOT a role. Any other token name is invalid, declared or used.",
     "families": {
       "COLOR": {
         "name_pattern": "^COLOR_[A-Z0-9_]+$",
-        "value": "a role declared in `mappings/vocabulary.json`, or a `#rrggbb` literal",
-        "value_pattern": "^#[0-9a-fA-F]{6}$",
-        "note": "The `#rrggbb` literal is the documented exception for brand art that must not be recoloured; it is not a palette role and the producer never resolves it."
+        "value": "a role declared in `mappings/vocabulary.json`",
+        "value_pattern": "^[a-z][a-z0-9_]*$",
+        "note": "Literal `#rrggbb` values are rejected: the skin is the only colour authority. Brand art that must stay recognisable keeps its own literal paint in the SVG (the `app-icons` templates) and maps no role, so no mapping value is ever a literal."
       },
       "OPACITY": {
         "name_pattern": "^OPACITY_[A-Z0-9_]+$",
@@ -27,10 +28,11 @@
         "note": "Emitted verbatim after the range check. `nan`, `inf`, `1_0`, a role name and anything outside 0..1 are rejected. An opacity value is a rendering parameter, never a state language of its own: adjacent bar states must differ by shape (the corpus's bluetooth rule), and the level families below dim strips that are always drawn."
       }
     },
-    "syntax": "{{NAME}} — exactly two opening braces, the family-prefixed name, two closing braces, no whitespace inside, nothing else on the token",
+    "syntax": "{{NAME}} \u2014 exactly two opening braces, the family-prefixed name, two closing braces, no whitespace inside, nothing else on the token",
     "rules": [
       "Every token used by any .svg under a group's template directory MUST be declared in that group's `color_mappings` (or a variant override), or in `icons/mappings/defaults.yaml` (the group-independent COLOR_* vocabulary).",
-      "Every COLOR_* value MUST be a role declared in `icons/mappings/vocabulary.json` or a `#rrggbb` literal. `colorN` carrier indices and the producer aliases (`foreground`, `accent`, `accent-muted`, `warning`) are rejected: their meaning is positional or re-mapped, not semantic. The one exception is `phase_a_legacy_baseline` in `vocabulary.json`, an exact, shrink-only list of the pre-migration values that Phase B must empty.",
+      "Every COLOR_* value MUST be a role declared in `icons/mappings/vocabulary.json`. `#rrggbb` literals, `colorN` carrier indices and the producer aliases (`foreground`, `accent`, `accent-muted`, `warning`) are rejected: their meaning is positional or re-mapped, not semantic. The one exception is `phase_a_legacy_baseline` in `vocabulary.json`, an exact, shrink-only list of the pre-migration values that Phase B must empty.",
+      "`COLOR_FOREGROUND` / `COLOR_JOIN` are the INK tokens and are never assigned at group or variant level: the surface owns the ink. `defaults.yaml` carries the token so every template declares it, and the runtime substitutes the surface role per render (`wallpaper` -> `on_backdrop`, `dark-glass`/`solid` -> `on_surface`). A group or variant pin fails the gate.",
       "Every OPACITY_* value MUST be a numeric literal in [0, 1]. Assigning it a role, or assigning a number to a COLOR_* token, is a family violation, not a typo.",
       "Declaring a token no SVG uses is allowed (forward compatibility); `make validate-icons` reports it, it does not fail the tag.",
       "No defaults, filters, conditionals or nesting inside a token: `{{COLOR_BG|#000}}`, `{{ COLOR_BG }}` and `{{{{...}}}}` are invalid.",
@@ -39,31 +41,31 @@
     ]
   },
   "shape": {
-    "description": "`icons/mappings/icons.yaml` is THE group map: a YAML document whose TOP-LEVEL KEYS are icon groups. The group name is also the template directory: every template lives at `templates/<group>/<variant>/<style>/icon.svg`, so a group is a directory, not merely a logical name. `icons/mappings/defaults.yaml` is the exception: its top-level key is `defaults`, the group-independent COLOR_* vocabulary, not a group. No other mapping file may exist beside these two. A group entry, a variant entry and `bar_mappings` each accept only the keys named below; an unknown key is an error, not something silently ignored.",
+    "description": "`icons/mappings/icons.yaml` is THE group map: a YAML document whose TOP-LEVEL KEYS are icon groups, one group per icon concept. The group name is also the template directory: every row lives at `templates/<group>/<state>/<style>/icon.svg`, so a group is a directory, not merely a logical name. `icons/mappings/defaults.yaml` is the exception: its top-level key is `defaults`, the group-independent COLOR_* vocabulary, not a group. `icons/mappings/categories.yaml` is the display taxonomy, not a mapping. No other mapping file may exist beside these three. A group entry, a variant entry and `bar_mappings` each accept only the keys named below; an unknown key is an error, not something silently ignored.",
     "mapping_file": {
       "root": "mapping of group name -> group entry",
-      "consumer": "exactly one group map, `icons.yaml`, plus the vocabulary `defaults.yaml`. Per-group splitting is deliberately not supported: a consumer loads ONE mapping file, so a second group map would be a second source of truth that drifts. `make validate-icons` fails if any other `*.yaml` appears under `mappings/`. The six legacy per-concern files (battery, email-client, network, power-menu, wallpaper-selector, wlogout) were retired in v0.2.0 because they duplicated groups owned by `icons.yaml` and nothing loaded them.",
-      "companions": "`vocabulary.json` (the declared role vocabulary) and `ROLE-MIGRATION.md` (the reviewed group/variant -> role proposal) live beside the two mapping files. They are contracts and documentation, not mappings: the consumer loads neither, they carry no templates, and the `*.yaml` single-manifest rule above is unchanged. `make validate-icons` reads `vocabulary.json` as the authority for COLOR_* values and `ROLE-MIGRATION.md` as the coverage record."
+      "consumer": "exactly one group map, `icons.yaml`, plus the vocabulary `defaults.yaml` and the taxonomy `categories.yaml`. Per-group splitting is deliberately not supported: a consumer loads ONE mapping file, so a second group map would be a second source of truth that drifts. `make validate-icons` fails if any other `*.yaml` appears under `mappings/`. The six legacy per-concern files (battery, email-client, network, power-menu, wallpaper-selector, wlogout) were retired in v0.2.0 because they duplicated groups owned by `icons.yaml` and nothing loaded them.",
+      "companions": "`vocabulary.json` (the declared role vocabulary), `ROLE-MIGRATION.md` (the reviewed group/variant -> role proposal) and `categories.yaml` (the display taxonomy) live beside the two mapping files. They are contracts, documentation and display data, not mappings: the consumer loads none of them, they carry no templates, and the `*.yaml` rule above is unchanged. `make validate-icons` reads `vocabulary.json` as the authority for COLOR_* values, `ROLE-MIGRATION.md` as the coverage record and `categories.yaml` as the partition every group must appear in exactly once."
     },
     "group_entry": {
-      "id": "string — the group name; the key itself, unique within its mapping file",
-      "template_dir": "string — OPTIONAL compatibility knob, defaults to \".\" (the templates root itself). The canonical corpus uses the default: the gate requires each row's file at `templates_root/<group>/<variant>/<style>/icon.svg`, so a non-default value cannot satisfy the hierarchy today. Must stay inside `templates_root`",
-      "surface": "string — REQUIRED; the group's default surface class: `wallpaper`, `dark-glass` or `solid`. It is the surface a bare render uses and the one whose ink the group's own `COLOR_FOREGROUND` pin must satisfy",
-      "serves": "array — OPTIONAL list of the surfaces this group serves, each one of the three classes, unique, and containing `surface`. Defaults to `[surface]`. A group that renders on more than one surface lists every surface here instead of shipping `system-*` duplicate rows; the non-default surfaces take their ink from the surface-ink contract at render time. The surface dimension is a render input: `make validate-icons` checks every surface a row actually renders on",
-      "styles": "array — OPTIONAL declared style dimension (e.g. `[default, bold, rounded]`). When present it must be unique, non-empty, and every variant MUST declare a `style` from it; when absent the group has the single implicit style `default`. A style redraws the whole state set; it never becomes part of the state vocabulary (`bar_mappings.states` stays the state -> variant table)",
-      "surface_styles": "object — OPTIONAL per-group surface -> style resolution (e.g. `{wallpaper: rune, dark-glass: badge}`): the style a bare render of this group uses ON that surface. It is the only place the corpus says which of a group's styles a surface takes, so one category can carry several drawings (the bar's rune and the panel's badge) instead of several groups. Rules: the group MUST declare `styles` (a group without a style axis cannot vary by surface); the map MUST NOT be empty; every key MUST be a surface the group serves (a key of `serves`, which always contains `surface`); every value MUST be one of the declared `styles`; and the selected style MUST have a row for EVERY state `bar_mappings.states` addresses — a flip cannot point a surface at a style with a hole in its state set. The map is a render-time choice, so ANY declared style may be selected on ANY served surface — the styles rows are not tied to the surface that selects them, and the group's default `surface` does not have to resolve to `styles[0]`. Resolution (the consumer's job, stated here so it is not an accident): `style = surface_styles[surface]` when the map carries that surface, else `styles[0]`; the row is then `(state, style)`. `surface_styles` never changes `bar_mappings.states`: the state table still resolves a state to its default-style row. The gate applies the same no-hole rule to the fallback (`styles[0]`) selected by a served surface the map omits",
-      "color_mappings": "object — OPTIONAL token map for the group: COLOR_NAME -> declared role (or `#rrggbb`), and OPACITY_NAME -> numeric literal. Group-scoped values are the defaults every variant inherits; the map is the same map the renderer merges, so both families live side by side and their names disambiguate them",
-      "variants": "array — REQUIRED, at least one; see variant_entry",
+      "id": "string \u2014 the group name; the key itself, unique within its mapping file",
+      "template_dir": "string \u2014 OPTIONAL compatibility knob, defaults to \".\" (the templates root itself). The canonical corpus uses the default: the gate requires each row's file at `templates_root/<group>/<state>/<style>/icon.svg`, so a non-default value cannot satisfy the hierarchy today. Must stay inside `templates_root`",
+      "surface": "string \u2014 REQUIRED; the group's default surface class: `wallpaper`, `dark-glass` or `solid`. It is the surface a bare render uses. It does not pin ink: the surface owns the ink at render time",
+      "serves": "array \u2014 OPTIONAL list of the surfaces this group serves, each one of the three classes, unique, and containing `surface`. Defaults to `[surface]`. A group that renders on more than one surface lists every surface here instead of shipping `system-*` duplicate rows; the non-default surfaces take their ink from the surface-ink contract at render time. The surface dimension is a render input: `make validate-icons` checks every surface a row actually renders on",
+      "styles": "array \u2014 OPTIONAL declared style dimension (e.g. `[bare, badge]`). When present it must be unique, non-empty, and every variant MUST declare a `style` from it; every declared style MUST own at least one row (a style is a drawing axis, not a label for art that does not exist). When absent the group has the single implicit style `default`. A style redraws the whole state set; it never becomes part of the state vocabulary (`bar_mappings.states` stays the state -> variant table)",
+      "surface_styles": "object \u2014 OPTIONAL per-group surface -> style resolution (e.g. `{wallpaper: bare, dark-glass: badge}`): the style a bare render of this group uses ON that surface. It is the only place the corpus says which of a group's styles a surface takes, so one category can carry several drawings (the bar's bare glyph and the panel's badge) instead of several groups. Rules: the group MUST declare `styles` (a group without a style axis cannot vary by surface); the map MUST NOT be empty; every key MUST be a surface the group serves (a key of `serves`, which always contains `surface`); every value MUST be one of the declared `styles`; and the selected style MUST have a row for EVERY state `bar_mappings.states` addresses \u2014 a flip cannot point a surface at a style with a hole in its state set. The map is a render-time choice, so ANY declared style may be selected on ANY served surface \u2014 the styles rows are not tied to the surface that selects them, and the group's default `surface` does not have to resolve to `styles[0]`. Resolution (the consumer's job, stated here so it is not an accident): `style = surface_styles[surface]` when the map carries that surface, else `styles[0]`; the row is then `(state, style)`. `surface_styles` never changes `bar_mappings.states`: the state table still resolves a state to its default-style row. The gate applies the same no-hole rule to the fallback (`styles[0]`) selected by a served surface the map omits",
+      "color_mappings": "object \u2014 OPTIONAL token map for the group: COLOR_NAME -> declared role, and OPACITY_NAME -> numeric literal. Group-scoped values are the defaults every variant inherits; the map is the same map the renderer merges, so both families live side by side and their names disambiguate them. `COLOR_FOREGROUND` and `COLOR_JOIN` are rejected here: the ink belongs to the surface. Other COLOR_* roles are the author's paint",
+      "variants": "array \u2014 REQUIRED, at least one; see variant_entry",
       "consumer_metadata": "`bar_mappings`, `output_dir` and `unsafe` are passed through by the consumer (AGS state -> variant tables, per-group output directory, unsafe-render flag). `bar_mappings` accepts exactly `widget` (REQUIRED non-empty string), `icon_size` (OPTIONAL positive integer) and `states` (OPTIONAL mapping of non-empty string state key -> variant name). `bar_mappings.states` is the fixed state -> variant resolution table: `make validate-icons` requires every value to name a variant in the same group whose effective `state` equals the key, and requires every row that declares `state:` to be addressable, but never treats it as an editing surface. This repository ships the rest as data and does not interpret it"
     },
     "variant_entry": {
-      "name": "string — REQUIRED, unique within the group; the frozen selector a consumer asks for and the value side of `bar_mappings.states`",
-      "state": "string — OPTIONAL state key this row draws (`wifi-full`, `low`, ...). Defaults to `name`. Required when the group declares `styles`, because a row is then one cell of the `state x style` grid. Unique per `(state, style)` pair within the group. On an UNSTYLED group, `state:` is the explicit opt-in to the bar state vocabulary: `bar_mappings.states` may address only rows whose effective state equals the table key, and every row that declares `state:` must be addressable by it. A row with no `state:` (the capture-tool actions, power-menu's modern variants) is outside the table by construction and needs no entry",
-      "style": "string — OPTIONAL style this row draws, one of the group's `styles`. Required when the group declares `styles`; absent means the implicit `default` style. It is a redraw axis, not a state",
-      "template": "string — REQUIRED path to the SVG RELATIVE TO THE GROUP'S TEMPLATE ROOT (`templates_root/<template_dir>`, where `template_dir` defaults to \".\"): forward slashes, no leading `/`, no `..`. The consumer joins it under that root — not under the mapping file's directory. The canonical path is exactly `<group>/<variant>/<style>/icon.svg`; every row owns its file, and a drawing shared by several rows is materialized as byte-identical copies rather than one path named twice. This is what lets a consumer (and the workbench) assign/track one artifact per row",
-      "output": "string — REQUIRED; the rendered file name stem the consumer writes. A bare file name: no path separators, no `..`, no placeholder. It stays explicit and unchanged by this contract: for a group serving more than one surface the runtime derives `<stem>@<surface>.svg` mechanically from this stem; that artifact-naming rule is a runtime/platform concern, not a row in this repository. The stem is unique within its group AND across the whole map: two rows or two groups emitting the same artifact would clobber each other in the consumer's icon directory",
-      "surface": "string — OPTIONAL per-variant override of the effective surface, one of the group's `serves` values. Use it when the variant is not on the group's default layer: a variant that paints its own filled container (`solid`)",
-      "color_mappings": "object — OPTIONAL per-variant token map, highest priority in the merge. It carries the row's params (`OPACITY_*`) and the variant role pins that are GENUINE TINTS (accent-on, caution, on-container for self-painted art). A pin that resolves to the same value the variant already inherits is dead data and fails the gate"
+      "name": "string \u2014 REQUIRED, unique within the group; the frozen selector a consumer asks for and the value side of `bar_mappings.states`",
+      "state": "string \u2014 OPTIONAL state key this row draws (`full`, `high`, `low`, ...). Defaults to `name`. Required when the group declares `styles`, because a row is then one cell of the `state x style` grid. Unique per `(state, style)` pair within the group, and the second segment of the canonical template path. On an UNSTYLED group, `state:` is the explicit opt-in to the bar state vocabulary: `bar_mappings.states` may address only rows whose effective state equals the table key, and every row that declares `state:` must be addressable by it. A row with no `state:` (the capture-tool actions, power-menu's modern variants) is outside the table by construction and needs no entry",
+      "style": "string \u2014 OPTIONAL style this row draws, one of the group's `styles`. Required when the group declares `styles`; absent means the implicit `default` style. It is a redraw axis, not a state",
+      "template": "string \u2014 REQUIRED path to the SVG RELATIVE TO THE GROUP'S TEMPLATE ROOT (`templates_root/<template_dir>`, where `template_dir` defaults to \".\"): forward slashes, no leading `/`, no `..`. The consumer joins it under that root \u2014 not under the mapping file's directory. The canonical path is exactly `<group>/<state>/<style>/icon.svg` (`style` is `default` when the group has no style axis); every row owns its file, and no path may be shared by two rows. A drawing shared by several rows is materialized as byte-identical copies rather than one path named twice. This is what lets a consumer (and the workbench) assign/track one artifact per row",
+      "output": "string \u2014 REQUIRED; the rendered file name stem the consumer writes. A bare file name: no path separators, no `..`, no placeholder. It stays explicit and unchanged by this contract: for a group serving more than one surface the runtime derives `<stem>@<surface>.svg` mechanically from this stem; that artifact-naming rule is a runtime/platform concern, not a row in this repository. The stem is unique within its group AND across the whole map: two rows or two groups emitting the same artifact would clobber each other in the consumer's icon directory",
+      "surface": "string \u2014 OPTIONAL per-variant override of the effective surface, one of the group's `serves` values. Use it when the variant is not on the group's default layer: a variant that paints its own filled container (`solid`)",
+      "color_mappings": "object \u2014 OPTIONAL per-variant token map, highest priority in the merge. It carries the row's params (`OPACITY_*`) and the variant role pins that are GENUINE TINTS (accent-on, caution, on-container for self-painted art). It must not pin `COLOR_FOREGROUND` / `COLOR_JOIN`: the surface owns the ink. A pin that resolves to the same value the variant already inherits is dead data and fails the gate"
     },
     "merge_order": {
       "lowest_to_highest": [
@@ -74,8 +76,9 @@
     },
     "example": {
       "example-group": {
-        "surface": "dark-glass",
+        "surface": "wallpaper",
         "serves": [
+          "wallpaper",
           "dark-glass"
         ],
         "styles": [
@@ -83,10 +86,10 @@
           "bold"
         ],
         "surface_styles": {
+          "wallpaper": "default",
           "dark-glass": "default"
         },
         "color_mappings": {
-          "COLOR_FOREGROUND": "on_surface",
           "COLOR_ACCENT": "primary",
           "OPACITY_STEP_1": "1"
         },
@@ -95,14 +98,14 @@
             "name": "example-default",
             "state": "example",
             "style": "default",
-            "template": "example-group/example-default/default/icon.svg",
+            "template": "example-group/example/default/icon.svg",
             "output": "example-default.svg"
           },
           {
             "name": "example-bold",
             "state": "example",
             "style": "bold",
-            "template": "example-group/example-bold/bold/icon.svg",
+            "template": "example-group/example/bold/icon.svg",
             "output": "example-bold.svg",
             "color_mappings": {
               "OPACITY_STEP_1": "0.5"
@@ -113,29 +116,30 @@
     }
   },
   "surface_classes": {
-    "description": "The composition layer a glyph is drawn for. It is the missing datum behind the legacy `colorN` pins: the same carrier index is fine on a panel and wrong over the wallpaper. A group declares its default surface and the surfaces it serves; a variant overrides the surface only when it is not on the group's default layer. The surface is a render dimension, never a variant naming convention — that is what retires the `system-*` rows.",
+    "description": "The composition layer a glyph is drawn for. The same carrier index is fine on a panel and wrong over the wallpaper, so the surface is a declared render dimension: a group declares its default surface and the surfaces it serves; a variant overrides the surface only when it is not on the group's default layer. The surface is a render dimension, never a variant naming convention \u2014 that is what retires the `system-*` rows.",
     "enum": [
       "wallpaper",
       "dark-glass",
       "solid"
     ],
     "contract": {
-      "wallpaper": "Composited directly over the wallpaper (floating bar glyph, full-screen wallpaper button). Glyph ink MUST resolve to `on_backdrop`. Decorative accents may use `primary`/`tertiary`/`error`, but the shape must still carry the state when they miss contrast.",
-      "dark-glass": "On a translucent sheet, `alpha(surface*, ~0.9)` over a transparent window. Use the on-surface / on-container family for that sheet (`on_surface`, `on_surface_variant`, `on_primary`, `on_primary_container`, ...). `on_backdrop` is wrong here: no wallpaper band is behind the glyph.",
-      "solid": "On an opaque surface, field, or a container the variant paints itself. Use the on-surface / on-container family for that surface. `on_backdrop` is wrong here for the same reason as dark-glass."
+      "wallpaper": "Composited directly over the wallpaper (floating bar glyph, full-screen wallpaper button). The surface ink resolves to `on_backdrop`; the corpus never pins it. Decorative accents may use `primary`/`tertiary`/`error`, but the shape must still carry the state when they miss contrast.",
+      "dark-glass": "On a translucent sheet, `alpha(surface*, ~0.9)` over a transparent window. The surface ink resolves to the on-surface / on-container family for that sheet (`on_surface`, `on_primary`, ...). `on_backdrop` is wrong here: no wallpaper band is behind the glyph.",
+      "solid": "On an opaque surface, field, or a container the variant paints itself. The surface ink resolves to the on-surface / on-container family for that surface; `on_backdrop` is wrong here for the same reason as dark-glass."
     },
-    "surface_ink_rule": "For every surface a row renders on (its own `surface`, else the group's default): if the row does not pin the ink token, the inherited ink must satisfy that surface's contract (`wallpaper` -> `on_backdrop`, `dark-glass`/`solid` -> a role in the on-surface family). A variant-level ink pin is an explicit tint and is not re-derived; it must still sit on a declared surface. A group's own `COLOR_FOREGROUND` pin is checked against the group's default `surface`."
+    "surface_ink_rule": "For every surface a row renders on (its own `surface`, else the group's default), the ink is the surface's: the corpus leaves `COLOR_FOREGROUND` / `COLOR_JOIN` unpinned and the runtime substitutes `wallpaper -> on_backdrop`, `dark-glass`/`solid` -> `on_surface`. A group-level or variant-level ink pin is rejected by the gate: an icon does not get to choose the role that must stay legible on the surface. Self-painted art still declares the on-container role for the container it paints (for example `COLOR_BACKGROUND: primary` + the surface's ink), and that is an author role, not an ink pin."
   },
   "placeholder_vocabulary": {
     "description": "Placeholders are the only variable part of a template. The vocabulary is a contract: renaming a token breaks every consumer that supplies it, so a rename is a MAJOR change even though no file moved.",
-    "syntax": "{{NAME}} — exactly two opening braces, the name, two closing braces, no whitespace inside, nothing else on the token",
+    "syntax": "{{NAME}} \u2014 exactly two opening braces, the name, two closing braces, no whitespace inside, nothing else on the token",
     "name_patterns": [
       "^COLOR_[A-Z0-9_]+$",
       "^OPACITY_[A-Z0-9_]+$"
     ],
     "rules": [
       "Every token used by any .svg under a group's template directory MUST be declared in that group's `color_mappings` (or a variant override), or in `icons/mappings/defaults.yaml` (the group-independent vocabulary).",
-      "Every mapping VALUE follows its token's family: COLOR_* is a declared role or `#rrggbb`, OPACITY_* is a numeric literal in [0, 1].",
+      "Every mapping VALUE follows its token's family: COLOR_* is a declared role (a literal `#rrggbb` is rejected), OPACITY_* is a numeric literal in [0, 1].",
+      "`COLOR_FOREGROUND` / `COLOR_JOIN` are never assigned at group or variant level; the surface owns the ink and `defaults.yaml` only declares the token.",
       "Declaring a token no SVG uses is allowed (forward compatibility); `make validate-icons` reports it, it does not fail the tag.",
       "No defaults, filters, conditionals or nesting inside a token.",
       "A token is substituted by the CONSUMER at render time. No rendered SVG, no generated icon index and no palette state is ever committed here (spine AD-11).",
@@ -145,20 +149,21 @@
   "validation": {
     "make validate": "The envelope: valid JSON, integer `schema_major`, and the `shape` / `placeholder_vocabulary` sections present (scripts/validate-catalog.py).",
     "make validate-icons": [
-      "`mappings/` holds exactly one group map (`icons.yaml`) plus the vocabulary (`defaults.yaml`); any other `*.yaml` fails, because the consumer loads one file and a split is a second source of truth",
-      "`schema_major` is exactly 2 — the checker implements one version and asserts it, so the contract file and the checker are bumped together",
-      "every `template:` in `icons.yaml` resolves to a real file, and every referenced path is exactly `icons/templates/<group>/<variant>/<style>/icon.svg` (one row, one file; shared drawings are materialized copies), with no SVG outside a group directory",
+      "`mappings/` holds exactly one group map (`icons.yaml`), the vocabulary (`defaults.yaml`) and the taxonomy (`categories.yaml`); any other `*.yaml` fails, because the consumer loads one file and a split is a second source of truth",
+      "`schema_major` is exactly 2 \u2014 the checker implements one version and asserts it, so the contract file and the checker are bumped together",
+      "every `template:` in `icons.yaml` resolves to a real file, and every referenced path is exactly `icons/templates/<group>/<state>/<style>/icon.svg` (one row, one file; no shared path; shared drawings are materialized copies), with no SVG outside a group directory",
       "every token used by a template is declared in `defaults.yaml` or that group's / variant's `color_mappings`, and the token name is a legal `COLOR_*` / `OPACITY_*` name",
-      "every COLOR_* value is a role declared in `mappings/vocabulary.json` or a `#rrggbb` literal; `colorN` and aliases fail unless they are an exact entry in `phase_a_legacy_baseline`, and a baseline entry that no longer matches a live pin also fails (shrink-only ratchet)",
+      "`COLOR_FOREGROUND` / `COLOR_JOIN` are rejected at group and variant level: the surface owns the ink",
+      "every COLOR_* value is a role declared in `mappings/vocabulary.json`; `#rrggbb` literals, `colorN` and aliases fail unless they are an exact entry in `phase_a_legacy_baseline`, and a baseline entry that no longer matches a live pin also fails (shrink-only ratchet)",
       "every OPACITY_* value is a numeric literal in [0, 1]; a role as an opacity, or a number as a colour, fails the family check",
       "`mappings/vocabulary.json` declares 50 Material roles plus `on_backdrop`, unique, with its source note and the three surface classes",
       "every group declares a valid `surface`, every `serves` entry is a valid surface and `serves` contains `surface`, and every variant `surface` is one the group serves",
-      "the surface-ink rule holds for every row: wallpaper -> `on_backdrop`, dark-glass/solid -> the on-surface family when the row does not pin the ink (a pin is a tint)",
-      "`styles` is declared per group, unique, and every variant of a styled group declares an explicit `style` from it (missing fails; it is never defaulted silently); `(state, style)` is unique within the group",
+      "`styles` is declared per group, unique, every variant of a styled group declares an explicit `style` from it, every declared style owns at least one row, and `(state, style)` is unique within the group",
       "`surface_styles` is optional, non-empty, and only legal on a group that declares `styles`; every key is a surface the group serves and every value a declared style; the selected style (including the `styles[0]` fallback for an omitted served surface) has a row for every state `bar_mappings.states` addresses; any declared style may be selected on any served surface",
       "every `bar_mappings` entry names a non-empty string `widget`, and `icon_size` is a positive integer when present; `bar_mappings.states` keys are non-empty strings and every value names a variant in the same group whose effective `state` equals the key",
       "state-key <-> variant-state agreement holds for UNSTYLED groups too: a table-addressed row's effective `state` (explicit `state:`, else its name) equals the key, and every row that declares `state:` is addressable; rows with no `state:` are outside the table vocabulary",
       "a variant pin that resolves to the same value it already inherits is dead data and fails (pins are tints, not restatements)",
+      "`mappings/categories.yaml` is a partition: every named group exists, a group appears in at most one category, and every group is categorized (or under `Legacy \u00b7 unassigned` / `Uncategorized`)",
       "`mappings/ROLE-MIGRATION.md` names every group and variant in `icons.yaml` (the reviewed proposal cannot silently miss new art)",
       "`templates/wlogout/style.css.tpl` references exactly the `wlogout` group's variant `output` files (in both directions), and the `wlogout` group is single-surface so those artifact names carry no `@surface` suffix",
       "every SVG under `icons/templates/` parses as XML",
@@ -174,6 +179,6 @@
       "a served surface a group's `surface_styles` does not mention (it resolves to the default style)"
     ],
     "make validate-content": "The content class: `content/wallpapers/wallpapers.tar.gz` holds a top-level `default.png`, every `*.theme` is non-empty, and no archive member escapes the archive root.",
-    "new_work": "schema_major 2 landed with the canonical-art collapse (REQ-149 slice 3): 123 -> 106 drawings, 142 -> 132 rows. The 12 `system-*` rows retire because the surface dimension replaces them; the 3 panel ladders, the network ladders in the `default`/`rounded` styles and `volume/{medium,max}` collapse to one canonical drawing each plus `OPACITY_*` params; three byte-identical duplicates are single-sourced. v1.4.0 then moved the corpus to the one canonical hierarchy `<group>/<variant>/<style>/icon.svg`: the 106 drawings are materialized per row, so the tree is 132 files and row count == file count, with zero shared template paths and zero files outside a group directory. Every collapsed/deleted/re-pointed variant was rendered before and after with the pinned renderer and holds its geometry and effective paint; the harness is `tickets/req-149-icon-schema-v2/verify-collapse.py`."
+    "new_work": "v1.5.0 lands the family-shaped corpus (REQ-149 \u00a77): one group per icon concept, states for the drawings, styles for the render axis and no ink pins. Wi-Fi is one family (`full/high/medium/low`, `bare`/`badge`, `surface_styles {wallpaper: bare, dark-glass: badge}`); Ethernet and Wi-Fi status are their own bare families; the settings gear is one group serving both surfaces; Bluetooth keeps rune/badge and Bluetooth signal is its own strength family; the media controls/transport/panel groups merge into one `media` family with `bare`/`filled` styles; `settings-panel` is split into `wifi` (badge), `wifi-radio` (the panel on/off badge), `bluetooth` (badge), `bluetooth-signal`, `info`, `password` and `hyprmod`. The dead `signal-*` rows and the network `bold`/`rounded` styles retire. Canonical paths are now `<group>/<state>/<style>/icon.svg`; 132 rows move/retire to 111 rows, 111 files. Every group gets a display category. The corpus pins no foreground/join and no literal colour: `defaults.yaml` carries the ink token and the runtime bakes the surface role."
   }
 }
